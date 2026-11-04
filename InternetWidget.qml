@@ -23,7 +23,7 @@ Item {
         id: stateFile
         path: "/tmp/qs_inet_state.txt"
         onTextChanged: {
-            root.hasInternet = stateFile.text().trim() === "connected"
+            root.hasInternet = stateFile.text().trim().startsWith("connected")
         }
     }
 

@@ -72,7 +72,7 @@ MSG_EN=(
   ["cfg_xdg_en"]="  → Using English names"
   ["cfg_xdg_auto"]="  → Auto-detected:"
   ["cfg_hypr"]="==> Hyprland config directory"
-  ["cfg_hypr_desc"]="  Where hyprland.conf, hyprpaper.conf and scripts go."
+  ["cfg_hypr_desc"]="  Where hyprland.lua (or hyprland.conf), hyprpaper.conf and scripts go."
   ["cfg_kitty"]="==> Kitty config directory"
   ["cfg_kitty_desc"]="  Where kitty.conf and theme files go."
   ["cfg_swaync"]="==> Swaync config directory"
@@ -92,7 +92,6 @@ MSG_EN=(
   ["deploy_fuzzel"]="  Deploying Fuzzel config..."
   ["deploy_starship"]="  Deploying Starship config..."
   ["deploy_qs"]="  Setting up Quickshell..."
-  ["deploy_tmux"]="  Setting up Tmux..."
   ["deploy_bashrc"]="  Updating .bashrc..."
   ["deploy_perm"]="  Setting script permissions..."
   ["deploy_systemd_save"]="  Setting up systemd session-save service..."
@@ -116,7 +115,7 @@ MSG_EN=(
   ["mkdir"]="  Creating directory:"
   ["symlink"]="  Symlink:"
   ["write"]="  Writing:"
-  ["checking"]="  Checking hyprland.conf for exec-once quickshell..."
+  ["checking"]="  Checking Hyprland config for quickshell autostart..."
   ["found"]="  ✓ Found."
   ["added"]="  ✓ Added."
   ["select_lang"]="Select language / Seleccione idioma:"
@@ -147,7 +146,7 @@ MSG_ES=(
   ["cfg_xdg_en"]="  → Usando nombres en inglés"
   ["cfg_xdg_auto"]="  → Auto-detectado:"
   ["cfg_hypr"]="==> Directorio de configuración de Hyprland"
-  ["cfg_hypr_desc"]="  Donde van hyprland.conf, hyprpaper.conf y scripts."
+  ["cfg_hypr_desc"]="  Donde van hyprland.lua (o hyprland.conf), hyprpaper.conf y scripts."
   ["cfg_kitty"]="==> Directorio de configuración de Kitty"
   ["cfg_kitty_desc"]="  Donde van kitty.conf y los archivos de tema."
   ["cfg_swaync"]="==> Directorio de configuración de Swaync"
@@ -167,7 +166,6 @@ MSG_ES=(
   ["deploy_fuzzel"]="  Instalando configuración de Fuzzel..."
   ["deploy_starship"]="  Instalando configuración de Starship..."
   ["deploy_qs"]="  Configurando Quickshell..."
-  ["deploy_tmux"]="  Configurando Tmux..."
   ["deploy_bashrc"]="  Actualizando .bashrc..."
   ["deploy_perm"]="  Estableciendo permisos de scripts..."
   ["deploy_systemd_save"]="  Configurando servicio systemd de guardado de sesión..."
@@ -191,7 +189,7 @@ MSG_ES=(
   ["mkdir"]="  Creando directorio:"
   ["symlink"]="  Enlace simbólico:"
   ["write"]="  Escribiendo:"
-  ["checking"]="  Verificando hyprland.conf para exec-once quickshell..."
+  ["checking"]="  Verificando config de Hyprland para autostart de quickshell..."
   ["found"]="  ✓ Encontrado."
   ["added"]="  ✓ Agregado."
   ["select_lang"]="Seleccione idioma / Select language:"
@@ -273,7 +271,6 @@ REQUIRED_PKGS=(
   pavucontrol
   brightnessctl
   rate-mirrors
-  tmux
   flatpak
   xclip
   slurp
@@ -546,9 +543,18 @@ deploy_file() {
   echo "  $(msg "write") $dst"
 }
 
-# hyprland.conf — substitute $HOME with actual value
-sed "s|\$HOME|$HOME|g" "$DOTFILES_DIR/hypr/hyprland.conf" > /tmp/qs_hyprland.conf
-deploy_file /tmp/qs_hyprland.conf "$HYPR_DIR/hyprland.conf"
+# ── Hyprland config ──────────────────────────────────────────
+# Hyprland >= 0.57 dropped hyprlang (.conf) support and uses hyprland.lua.
+# If a lua config is present, DO NOT deploy hyprland.conf: it would be ignored
+# by the compositor, and appending to it would silently do nothing.
+if [ -f "$HYPR_DIR/hyprland.lua" ]; then
+  echo "  ✓ hyprland.lua found — skipping hyprland.conf deploy (ignored by Hyprland >= 0.57)"
+  echo "    Your existing lua config is left untouched."
+else
+  # hyprland.conf — substitute $HOME with actual value
+  sed "s|\$HOME|$HOME|g" "$DOTFILES_DIR/hypr/hyprland.conf" > /tmp/qs_hyprland.conf
+  deploy_file /tmp/qs_hyprland.conf "$HYPR_DIR/hyprland.conf"
+fi
 
 # hyprpaper.conf — substitute the wallpaper dir
 sed "s|__WALLPAPER_DIR__|$WALLPAPER_DIR|g" "$DOTFILES_DIR/hypr/hyprpaper.conf" > /tmp/qs_hyprpaper.conf
@@ -616,30 +622,7 @@ if [ ! -d "$CACHE_DIR" ]; then
 fi
 echo ""
 
-# ── 8. Tmux ──────────────────────────────────────────────────
-
-msg "deploy_tmux"
-TMUX_DIR="$DEF_CONFIG_BASE/tmux"
-mkdir -p "$TMUX_DIR"
-deploy_file "$DOTFILES_DIR/tmux/tmux.conf" "$TMUX_DIR/tmux.conf"
-
-# Install TPM if not present
-TPM_DIR="$TMUX_DIR/plugins/tpm"
-if [ ! -d "$TPM_DIR" ]; then
-  git clone https://github.com/tmux-plugins/tpm "$TPM_DIR" 2>/dev/null || true
-  echo "  ✓ TPM installed"
-else
-  echo "  $(msg "already") TPM"
-fi
-
-# Install plugins via TPM
-if [ -d "$TPM_DIR" ]; then
-  "$TPM_DIR/bin/install_plugins" &>/dev/null || true
-  echo "  ✓ Tmux plugins installed"
-fi
-echo ""
-
-# ── 9. .bashrc ───────────────────────────────────────────────
+# ── 8. .bashrc ───────────────────────────────────────────────
 
 if [ "$INSTALL_BASHRC" = true ]; then
   msg "deploy_bashrc"
@@ -700,11 +683,6 @@ fi
 
 export FZF_CTRL_T_OPTS="--preview 'if [ -d {} ]; then eza --tree --color=always --icons {}; else bat --style=numbers --color=always --line-range :500 {}; fi'"
 export FZF_ALT_C_OPTS="--preview 'eza --tree --color=always --icons {} | head -200'"
-
-# ── Tmux auto-start ──
-if command -v tmux &>/dev/null && [ -z "$TMUX" ] && [ "$TERM" != "dumb" ]; then
-    tmux new-session -A -s "main-\$\$"
-fi
 BASHRC_EOF
     echo "  $(msg "write") $BASHRC (appended)"
   else
@@ -713,7 +691,7 @@ BASHRC_EOF
   echo ""
 fi
 
-# ── 10. Permissions ──────────────────────────────────────────
+# ── 9. Permissions ──────────────────────────────────────────
 
 msg "deploy_perm"
 chmod +x "$SCRIPT_DIR"/*.py 2>/dev/null || true
@@ -722,7 +700,7 @@ chmod +x "$SCRIPT_DIR"/scripts/* 2>/dev/null || true
 echo "  $(msg "copied")"
 echo ""
 
-# ── 11. Systemd user service ────────────────────────────────
+# ── 10. Systemd user service ────────────────────────────────
 
 msg "deploy_systemd_save"
 SYSTEMD_USER_DIR="$DEF_CONFIG_BASE/systemd/user"
@@ -739,7 +717,7 @@ else
 fi
 echo ""
 
-# ── 12. hyprctl-exit wrapper ────────────────────────────────
+# ── 11. hyprctl-exit wrapper ────────────────────────────────
 
 msg "deploy_hyprctl_exit"
 LOCAL_BIN="$HOME/.local/bin"
@@ -755,7 +733,7 @@ else
 fi
 echo ""
 
-# ── 13. Plasma autostart ─────────────────────────────────────
+# ── 12. Plasma autostart ─────────────────────────────────────
 
 msg "deploy_plasma_autostart"
 AUTOSTART_DIR="$DEF_CONFIG_BASE/autostart"
@@ -770,7 +748,7 @@ else
 fi
 echo ""
 
-# ── 14. Plasma shutdown hook ─────────────────────────────────
+# ── 13. Plasma shutdown hook ─────────────────────────────────
 
 msg "deploy_plasma_shutdown"
 SHUTDOWN_DIR="$DEF_CONFIG_BASE/plasma-workspace/shutdown"
@@ -791,18 +769,37 @@ echo ""
 # ═══════════════════════════════════════════════════════════════
 
 msg "checking"
-if grep -q "exec-once.*quickshell" "$HYPR_DIR/hyprland.conf" 2>/dev/null; then
-  msg "found"
-else
-  echo "" >> "$HYPR_DIR/hyprland.conf"
-  echo "exec-once = quickshell --no-detailed-logs" >> "$HYPR_DIR/hyprland.conf"
-  msg "added"
-fi
 
-# Also ensure hyprpaper exec-once
-if ! grep -q "exec-once.*hyprpaper" "$HYPR_DIR/hyprland.conf" 2>/dev/null; then
-  echo "exec-once = hyprpaper" >> "$HYPR_DIR/hyprland.conf"
-  echo "  ✓ exec-once hyprpaper added."
+if [ -f "$HYPR_DIR/hyprland.lua" ]; then
+  # Lua config: autostart lives in hl.on("hyprland.start", ...), not exec-once.
+  if grep -q "quickshell" "$HYPR_DIR/hyprland.lua" 2>/dev/null; then
+    echo "  ✓ hyprland.lua: quickshell autostart present."
+  else
+    echo "  ⚠ hyprland.lua has no quickshell autostart. Add inside hl.on():"
+    echo '      hl.exec_cmd("quickshell --no-detailed-logs")'
+  fi
+  if grep -q "hyprpaper" "$HYPR_DIR/hyprland.lua" 2>/dev/null; then
+    echo "  ✓ hyprland.lua: hyprpaper autostart present."
+  else
+    echo "  ⚠ hyprland.lua has no hyprpaper autostart. Add inside hl.on():"
+    echo '      hl.exec_cmd("hyprpaper")'
+  fi
+elif [ -f "$HYPR_DIR/hyprland.conf" ]; then
+  if grep -q "exec-once.*quickshell" "$HYPR_DIR/hyprland.conf" 2>/dev/null; then
+    msg "found"
+  else
+    echo "" >> "$HYPR_DIR/hyprland.conf"
+    echo "exec-once = quickshell --no-detailed-logs" >> "$HYPR_DIR/hyprland.conf"
+    msg "added"
+  fi
+
+  # Also ensure hyprpaper exec-once
+  if ! grep -q "exec-once.*hyprpaper" "$HYPR_DIR/hyprland.conf" 2>/dev/null; then
+    echo "exec-once = hyprpaper" >> "$HYPR_DIR/hyprland.conf"
+    echo "  ✓ exec-once hyprpaper added."
+  fi
+else
+  echo "  ⚠ No hyprland.lua or hyprland.conf found in $HYPR_DIR"
 fi
 echo ""
 
@@ -823,7 +820,6 @@ echo "    Fuzzel:    $FUZZEL_DIR"
 echo "    Starship:  $STARSHIP_FILE"
 echo "    Wallpaper: $WALLPAPER_DIR"
 echo "    Quickshell: $QS_TARGET → $SCRIPT_DIR"
-echo "    Tmux:      $TMUX_DIR"
 echo ""
 msg "manual_wall"
 msg "manual_icons"

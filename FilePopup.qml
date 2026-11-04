@@ -338,7 +338,12 @@ PanelWindow {
     Timer {
         id: focusTimer
         interval: 150
-        onTriggered: root.requestActivate()
+        // requestActivate() no existe en Quickshell (QsWindow solo expone
+        // itemPosition/itemRect/mapFromItem) y lanzaba un TypeError en cada
+        // apertura. Este popup no usa Loader ni forceSearchFocus, asi que el
+        // handler queda vacio. Se mantiene el Timer porque onOpenChanged y
+        // onVisibleChanged llaman a focusTimer.restart().
+        onTriggered: {}
     }
 
     onOpenChanged: {

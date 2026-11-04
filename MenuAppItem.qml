@@ -51,8 +51,10 @@ Item {
             if (item.desktopEntry) {
                 if (typeof item.desktopEntry.execute === "function")
                     item.desktopEntry.execute()
+                else if (item.desktopEntry.command)
+                    Quickshell.execDetached(item.desktopEntry.command)
                 else if (item.desktopEntry.execString)
-                    Quickshell.execDetached(item.desktopEntry.execString)
+                    Quickshell.execDetached(["sh", "-c", item.desktopEntry.execString.replace(/%[fFuUdDnNiIcCkKvm%]/g, '').replace(/@@[^@]*@@/g, '').trim()])
             }
             item.launched()
         }

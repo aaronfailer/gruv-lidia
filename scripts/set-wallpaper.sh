@@ -10,6 +10,8 @@ fi
 hyprctl hyprpaper wallpaper "DP-1,$IMG"
 
 cat > "$HOME/.config/hypr/hyprpaper.conf" <<EOF
+splash = false
+
 wallpaper {
     monitor =
     path = $IMG

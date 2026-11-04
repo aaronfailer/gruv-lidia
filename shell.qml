@@ -14,13 +14,17 @@ PanelWindow {
         onCalendarOpenChanged: if (calendarOpen) { topBar.notificationOpen = false; bottomBorder.weatherOpen = false }
         onTrayOpenChanged: if (trayOpen) { topBar.notificationOpen = false; bottomBorder.weatherOpen = false }
         onVolumeOpenChanged: if (volumeOpen) { topBar.notificationOpen = false; bottomBorder.weatherOpen = false }
+        onLatencyOpenChanged: if (latencyOpen) { topBar.notificationOpen = false; bottomBorder.weatherOpen = false }
         onWallpaperOpenChanged: if (wallpaperOpen) { topBar.notificationOpen = false; bottomBorder.weatherOpen = false }
         onMenuOpenChanged: if (menuOpen) { topBar.notificationOpen = false; bottomBorder.weatherOpen = false }
         onPowerOpenChanged: if (powerOpen) { topBar.notificationOpen = false; bottomBorder.weatherOpen = false }
         onBluetoothOpenChanged: if (bluetoothOpen) { topBar.notificationOpen = false; bottomBorder.weatherOpen = false }
         onInternetOpenChanged: if (internetOpen) { topBar.notificationOpen = false; bottomBorder.weatherOpen = false }
+        onPrinterOpenChanged: if (printerOpen) { topBar.notificationOpen = false; bottomBorder.weatherOpen = false }
         onUpdateOpenChanged: if (updateOpen) { topBar.notificationOpen = false; bottomBorder.weatherOpen = false }
         onFileOpenChanged: if (fileOpen) { bottomBorder.weatherOpen = false }
+        onServiceOpenChanged: if (serviceOpen) { topBar.notificationOpen = false; bottomBorder.weatherOpen = false }
+        onStreamOpenChanged: if (streamOpen) { topBar.notificationOpen = false; bottomBorder.weatherOpen = false }
     }
 
     TopBar {
@@ -35,7 +39,10 @@ PanelWindow {
                 leftBar.powerOpen = false
                 leftBar.bluetoothOpen = false
                 leftBar.internetOpen = false
+                leftBar.printerOpen = false
                 leftBar.updateOpen = false
+                leftBar.serviceOpen = false
+                leftBar.streamOpen = false
                 bottomBorder.weatherOpen = false
             }
         }
@@ -53,7 +60,10 @@ PanelWindow {
                 leftBar.powerOpen = false
                 leftBar.bluetoothOpen = false
                 leftBar.internetOpen = false
+                leftBar.printerOpen = false
                 leftBar.updateOpen = false
+                leftBar.serviceOpen = false
+                leftBar.streamOpen = false
                 topBar.notificationOpen = false
             }
         }

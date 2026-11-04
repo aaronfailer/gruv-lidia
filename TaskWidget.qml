@@ -110,11 +110,9 @@ Item {
         }
     }
 
-    Rectangle {
-        anchors.fill: parent
-        color: Theme.backgroundAlt
-        radius: Theme.radius8
-    }
+    // El contour propio se elimino: TaskWidget ahora vive dentro del grupo
+    // de procesos+latencia+servicios de LeftBar, que ya aporta el fondo. Con
+    // este Rectangle quedaria un rectangulo redondeado anidado dentro del otro.
 
     Item {
         id: emptyState

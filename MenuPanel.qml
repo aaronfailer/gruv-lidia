@@ -20,7 +20,7 @@ Item {
     function trackLaunch(entry) {
         trackProcess.trackName = entry.name
         trackProcess.trackIcon = entry.icon || "application-x-executable"
-        trackProcess.trackExec = entry.execString
+        trackProcess.trackExec = (entry.execString || "").replace(/%[fFuUdDnNiIcCkKvm%]/g, '').replace(/@@[^@]*@@/g, '').trim()
         trackProcess.running = true
     }
 
@@ -50,7 +50,8 @@ Item {
                     result.push({
                         "name": parts[0],
                         "icon": parts[1] || "application-x-executable",
-                        "execString": parts[2]
+                        "execString": parts[2],
+                        "command": ["sh", "-c", parts[2].replace(/%[fFuUdDnNiIcCkKvm%]/g, '').replace(/@@[^@]*@@/g, '').trim()]
                     })
                 }
             }

@@ -16,14 +16,18 @@ PanelWindow {
     property alias calendarOpen: clock.calendarOpen
     property alias trayOpen: trayWidget.trayOpen
     property alias volumeOpen: volumeWidget.volumeOpen
+    property alias latencyOpen: latencyWidget.latencyOpen
     property alias wallpaperOpen: wallpaperWidget.wallpaperOpen
     property alias menuOpen: menuWidget.menuOpen
     property alias powerOpen: powerWidget.powerOpen
     property alias bluetoothOpen: bluetoothWidget.bluetoothOpen
     property alias internetOpen: internetWidget.internetOpen
+    property alias printerOpen: printerWidget.printerOpen
     property alias fileOpen: fileWidget.fileOpen
     property alias colorEditorOpen: colorEditorWidget.colorEditorOpen
     property alias updateOpen: updateWidget.updateOpen
+    property alias serviceOpen: serviceWidget.serviceOpen
+    property alias streamOpen: streamWidget.streamOpen
     onFileOpenChanged: { if (fileOpen) closeOtherPopups([]) }
     implicitWidth: barWidth
     property int borderTopInset: 0
@@ -38,13 +42,20 @@ PanelWindow {
             { obj: trayWidget, prop: "trayOpen" },
             { obj: taskWidget, prop: "overflowOpen" },
             { obj: volumeWidget, prop: "volumeOpen" },
+            { obj: latencyWidget, prop: "latencyOpen" },
             { obj: wallpaperWidget, prop: "wallpaperOpen" },
             { obj: menuWidget, prop: "menuOpen" },
             { obj: powerWidget, prop: "powerOpen" },
             { obj: bluetoothWidget, prop: "bluetoothOpen" },
             { obj: internetWidget, prop: "internetOpen" },
+            { obj: printerWidget, prop: "printerOpen" },
             { obj: colorEditorWidget, prop: "colorEditorOpen" },
-            { obj: updateWidget, prop: "updateOpen" }
+            { obj: updateWidget, prop: "updateOpen" },
+            { obj: serviceWidget, prop: "serviceOpen" },
+            // Va al final del mapa a proposito: el indice de este mapa es el
+            // que se pasa en closeOtherPopups([i]) de cada hoja, y agregar el
+            // widget en el medio renumeraria todos los handlers existentes.
+            { obj: streamWidget, prop: "streamOpen" }
         ]
         for (var i = 0; i < map.length; i++) {
             if (dontClose.indexOf(i) < 0)
@@ -67,13 +78,17 @@ PanelWindow {
             { open: trayWidget.trayOpen, anchor: trayAnchor, popup: trayPopup },
             { open: taskWidget.overflowOpen, anchor: taskAnchor, popup: taskPopup },
             { open: volumeWidget.volumeOpen, anchor: volumeAnchor, popup: volumePopup },
+            { open: latencyWidget.latencyOpen, anchor: latencyAnchor, popup: latencyPopup },
             { open: wallpaperWidget.wallpaperOpen, anchor: wallpaperAnchor, popup: wallpaperPopup },
             { open: menuWidget.menuOpen, anchor: menuAnchor, popup: menuPopup },
             { open: powerWidget.powerOpen, anchor: powerAnchor, popup: powerPopup },
             { open: bluetoothWidget.bluetoothOpen, anchor: bluetoothAnchor, popup: bluetoothPopup },
             { open: internetWidget.internetOpen, anchor: internetAnchor, popup: internetPopup },
+            { open: printerWidget.printerOpen, anchor: printerAnchor, popup: printerPopup },
             { open: colorEditorWidget.colorEditorOpen, anchor: colorEditorAnchor, popup: colorEditorPopup },
-            { open: updateWidget.updateOpen, anchor: updateAnchor, popup: updatePopup }
+            { open: updateWidget.updateOpen, anchor: updateAnchor, popup: updatePopup },
+            { open: serviceWidget.serviceOpen, anchor: serviceAnchor, popup: servicePopup },
+            { open: streamWidget.streamOpen, anchor: streamAnchor, popup: streamPopup }
         ]
         var regions = []
         for (var i = 0; i < items.length; i++) {
@@ -95,13 +110,17 @@ PanelWindow {
     onTrayOpenChanged: { if (trayWidget.trayOpen) _computeSkip(); else _captureClosing(trayPopup, trayAnchor) }
     onTaskOpenChanged: { if (taskWidget.overflowOpen) _computeSkip(); else _captureClosing(taskPopup, taskAnchor) }
     onVolumeOpenChanged: { if (volumeWidget.volumeOpen) _computeSkip(); else _captureClosing(volumePopup, volumeAnchor) }
+    onLatencyOpenChanged: { if (latencyWidget.latencyOpen) _computeSkip(); else _captureClosing(latencyPopup, latencyAnchor) }
     onWallpaperOpenChanged: { if (wallpaperWidget.wallpaperOpen) _computeSkip(); else _captureClosing(wallpaperPopup, wallpaperAnchor) }
     onMenuOpenChanged: { if (menuWidget.menuOpen) _computeSkip(); else _captureClosing(menuPopup, menuAnchor) }
     onPowerOpenChanged: { if (powerWidget.powerOpen) _computeSkip(); else _captureClosing(powerPopup, powerAnchor) }
     onBluetoothOpenChanged: { if (bluetoothWidget.bluetoothOpen) _computeSkip(); else _captureClosing(bluetoothPopup, bluetoothAnchor) }
     onInternetOpenChanged: { if (internetWidget.internetOpen) _computeSkip(); else _captureClosing(internetPopup, internetAnchor) }
+    onPrinterOpenChanged: { if (printerWidget.printerOpen) _computeSkip(); else _captureClosing(printerPopup, printerAnchor) }
     onColorEditorOpenChanged: { if (colorEditorWidget.colorEditorOpen) _computeSkip(); else _captureClosing(colorEditorPopup, colorEditorAnchor) }
     onUpdateOpenChanged: { if (updateWidget.updateOpen) _computeSkip(); else _captureClosing(updatePopup, updateAnchor) }
+    onServiceOpenChanged: { if (serviceWidget.serviceOpen) _computeSkip(); else _captureClosing(servicePopup, serviceAnchor) }
+    onStreamOpenChanged: { if (streamWidget.streamOpen) _computeSkip(); else _captureClosing(streamPopup, streamAnchor) }
 
     Rectangle {
         anchors.fill: parent
@@ -155,57 +174,77 @@ PanelWindow {
     PopupGeometryConnections {
         popup: calendarPopup
         enabled: clock.calendarOpen
-        onHeightChanged: _computeSkip()
+        onPopupHeightChanged: _computeSkip()
     }
     PopupGeometryConnections {
         popup: trayPopup
         enabled: trayWidget.trayOpen
-        onHeightChanged: _computeSkip()
+        onPopupHeightChanged: _computeSkip()
     }
     PopupGeometryConnections {
         popup: taskPopup
         enabled: taskWidget.overflowOpen
-        onHeightChanged: _computeSkip()
+        onPopupHeightChanged: _computeSkip()
     }
     PopupGeometryConnections {
         popup: volumePopup
         enabled: volumeWidget.volumeOpen
-        onHeightChanged: _computeSkip()
+        onPopupHeightChanged: _computeSkip()
+    }
+    PopupGeometryConnections {
+        popup: latencyPopup
+        enabled: latencyWidget.latencyOpen
+        onPopupHeightChanged: _computeSkip()
     }
     PopupGeometryConnections {
         popup: wallpaperPopup
         enabled: wallpaperWidget.wallpaperOpen
-        onHeightChanged: _computeSkip()
+        onPopupHeightChanged: _computeSkip()
     }
     PopupGeometryConnections {
         popup: menuPopup
         enabled: menuWidget.menuOpen
-        onHeightChanged: _computeSkip()
+        onPopupHeightChanged: _computeSkip()
     }
     PopupGeometryConnections {
         popup: powerPopup
         enabled: powerWidget.powerOpen
-        onHeightChanged: _computeSkip()
+        onPopupHeightChanged: _computeSkip()
     }
     PopupGeometryConnections {
         popup: bluetoothPopup
         enabled: bluetoothWidget.bluetoothOpen
-        onHeightChanged: _computeSkip()
+        onPopupHeightChanged: _computeSkip()
     }
     PopupGeometryConnections {
         popup: internetPopup
         enabled: internetWidget.internetOpen
-        onHeightChanged: _computeSkip()
+        onPopupHeightChanged: _computeSkip()
+    }
+    PopupGeometryConnections {
+        popup: printerPopup
+        enabled: printerWidget.printerOpen
+        onPopupHeightChanged: _computeSkip()
     }
     PopupGeometryConnections {
         popup: colorEditorPopup
         enabled: colorEditorWidget.colorEditorOpen
-        onHeightChanged: _computeSkip()
+        onPopupHeightChanged: _computeSkip()
     }
     PopupGeometryConnections {
         popup: updatePopup
         enabled: updateWidget.updateOpen
-        onHeightChanged: _computeSkip()
+        onPopupHeightChanged: _computeSkip()
+    }
+    PopupGeometryConnections {
+        popup: servicePopup
+        enabled: serviceWidget.serviceOpen
+        onPopupHeightChanged: _computeSkip()
+    }
+    PopupGeometryConnections {
+        popup: streamPopup
+        enabled: streamWidget.streamOpen
+        onPopupHeightChanged: _computeSkip()
     }
 
     Connections {
@@ -223,6 +262,10 @@ PanelWindow {
     Connections {
         target: volumePopup
         function on_WindowVisibleChanged() { if (!volumePopup._windowVisible && _closingSkip) { _closingSkip = null; _computeSkip() } }
+    }
+    Connections {
+        target: latencyPopup
+        function on_WindowVisibleChanged() { if (!latencyPopup._windowVisible && _closingSkip) { _closingSkip = null; _computeSkip() } }
     }
     Connections {
         target: wallpaperPopup
@@ -245,12 +288,24 @@ PanelWindow {
         function on_WindowVisibleChanged() { if (!internetPopup._windowVisible && _closingSkip) { _closingSkip = null; _computeSkip() } }
     }
     Connections {
+        target: printerPopup
+        function on_WindowVisibleChanged() { if (!printerPopup._windowVisible && _closingSkip) { _closingSkip = null; _computeSkip() } }
+    }
+    Connections {
         target: colorEditorPopup
         function on_WindowVisibleChanged() { if (!colorEditorPopup._windowVisible && _closingSkip) { _closingSkip = null; _computeSkip() } }
     }
     Connections {
         target: updatePopup
         function on_WindowVisibleChanged() { if (!updatePopup._windowVisible && _closingSkip) { _closingSkip = null; _computeSkip() } }
+    }
+    Connections {
+        target: servicePopup
+        function on_WindowVisibleChanged() { if (!servicePopup._windowVisible && _closingSkip) { _closingSkip = null; _computeSkip() } }
+    }
+    Connections {
+        target: streamPopup
+        function on_WindowVisibleChanged() { if (!streamPopup._windowVisible && _closingSkip) { _closingSkip = null; _computeSkip() } }
     }
 
     Item {
@@ -269,9 +324,67 @@ PanelWindow {
 
         RecordIndicator {
             id: recordIndicator
-            anchors.top: taskWidget.bottom
-            anchors.topMargin: 4
+            // Fuera del grupo: va debajo, y conserva su propio chip. Si se
+            // dejara entre dos widgets del grupo partiria el contour en dos.
+            // Antes ocupaba 30px entre taskWidget y el grupo, asi que sigue
+            // reservando los mismos 30px de alto.
+            anchors.top: trayWidget.bottom
+            anchors.topMargin: iconSpacing
             anchors.horizontalCenter: barCol.horizontalCenter
+        }
+
+        // Grupo del bloque de arriba: procesos en primer y segundo plano,
+        // latencia, servicios, el toggle de transmision y el tray. TaskWidget no
+        // se mueve de y=8, asi que taskAnchor y taskPopup quedan intactos.
+        LatencyWidget {
+            id: latencyWidget
+            anchors.top: taskWidget.bottom
+            anchors.topMargin: iconSpacing
+            anchors.horizontalCenter: barCol.horizontalCenter
+        }
+
+        ServiceWidget {
+            id: serviceWidget
+            anchors.top: latencyWidget.bottom
+            anchors.topMargin: iconSpacing
+            anchors.horizontalCenter: barCol.horizontalCenter
+        }
+
+        // El toggle de Sunshine + Tailscale, justo debajo del widget de
+        // procesos. Es parte del grupo: el contorno de abajo esta anclado a
+        // trayWidget, asi que crece solo al meter este widget, y el indicador
+        // de grabacion (anclado a trayWidget.bottom) baja esos mismos 40px.
+        StreamWidget {
+            id: streamWidget
+            anchors.top: serviceWidget.bottom
+            anchors.topMargin: iconSpacing
+            anchors.horizontalCenter: barCol.horizontalCenter
+        }
+
+        // El tray va al final del grupo. Antes era la cabeza de la cadena de
+        // abajo, y salio de ahi: el resto de la cadena cuelga hacia abajo desde
+        // power, asi que ningun otro widget se movio.
+        TrayWidget {
+            id: trayWidget
+            anchors.top: streamWidget.bottom
+            anchors.topMargin: iconSpacing
+            anchors.horizontalCenter: barCol.horizontalCenter
+        }
+
+        // Contour de este grupo. Mismo Theme.backgroundAlt que el grupo de
+        // abajo, para que los dos se lean igual. Usa propiedades de Theme y no
+        // hex, asi responde a los overrides.
+        Rectangle {
+            id: toolGroupBg
+            anchors.top: taskWidget.top
+            anchors.topMargin: -5
+            anchors.bottom: trayWidget.bottom
+            anchors.bottomMargin: -4
+            anchors.horizontalCenter: barCol.horizontalCenter
+            width: 30
+            color: Theme.backgroundAlt
+            radius: Theme.radius8
+            z: -1
         }
 
         ClockWidget {
@@ -291,13 +404,9 @@ PanelWindow {
             z: -1
         }
 
-        TrayWidget {
-            id: trayWidget
-            anchors.bottom: volumeWidget.top
-            anchors.bottomMargin: iconSpacing
-            anchors.horizontalCenter: barCol.horizontalCenter
-        }
-
+        // trayWidget salio de la cadena: ahora esta en el grupo de arriba. La
+        // cadena sigue armandose desde power hacia arriba, asi que volume queda
+        // como cabeza y no se mueve nada mas.
         VolumeWidget {
             id: volumeWidget
             anchors.bottom: wallpaperWidget.top
@@ -322,6 +431,13 @@ PanelWindow {
 
         InternetWidget {
             id: internetWidget
+            anchors.bottom: printerWidget.top
+            anchors.bottomMargin: iconSpacing
+            anchors.horizontalCenter: barCol.horizontalCenter
+        }
+
+        PrinterWidget {
+            id: printerWidget
             anchors.bottom: colorEditorWidget.top
             anchors.bottomMargin: iconSpacing
             anchors.horizontalCenter: barCol.horizontalCenter
@@ -360,7 +476,9 @@ PanelWindow {
 
         Rectangle {
             id: iconGroupBg
-            anchors.top: trayWidget.top
+            // Antes arrancaba en trayWidget.top; latencia y servicios se fueron
+            // al grupo de arriba, asi que ahora el grupo arranca en volumen.
+            anchors.top: volumeWidget.top
             anchors.topMargin: -5
             anchors.bottom: menuWidget.bottom
             anchors.bottomMargin: -4
@@ -411,6 +529,14 @@ PanelWindow {
         }
 
         Item {
+            id: latencyAnchor
+            anchors.right: barCol.right
+            anchors.verticalCenter: latencyWidget.verticalCenter
+            width: 1
+            height: 1
+        }
+
+        Item {
             id: wallpaperAnchor
             anchors.right: barCol.right
             anchors.verticalCenter: wallpaperWidget.verticalCenter
@@ -451,6 +577,14 @@ PanelWindow {
         }
 
         Item {
+            id: printerAnchor
+            anchors.right: barCol.right
+            anchors.verticalCenter: printerWidget.verticalCenter
+            width: 1
+            height: 1
+        }
+
+        Item {
             id: colorEditorAnchor
             anchors.right: barCol.right
             anchors.verticalCenter: colorEditorWidget.verticalCenter
@@ -462,6 +596,22 @@ PanelWindow {
             id: fileAnchor
             anchors.right: barCol.right
             anchors.verticalCenter: fileWidget.verticalCenter
+            width: 1
+            height: 1
+        }
+
+        Item {
+            id: serviceAnchor
+            anchors.right: barCol.right
+            anchors.verticalCenter: serviceWidget.verticalCenter
+            width: 1
+            height: 1
+        }
+
+        Item {
+            id: streamAnchor
+            anchors.right: barCol.right
+            anchors.verticalCenter: streamWidget.verticalCenter
             width: 1
             height: 1
         }
@@ -487,6 +637,13 @@ PanelWindow {
     PopupShell {
         id: trayPopup
         sheetSource: "TraySheet.qml"
+        // El tray subio ~400px al entrar al grupo y su panel se mide hacia
+        // arriba desde el ancla, asi que sin offset se iria a y<0. Con -40
+        // queda alineado con latencia y servicios y no toca el borde
+        // superior ni con una sola ventana abierta. El panel es una lista, asi
+        // que crece con las apps abiertas; si llega a tapar el borde superior
+        // lo resuelve el clampeo de PopupShell.
+        reposTopOffset: -40
         open: trayWidget.trayOpen
         anchorItem: trayAnchor
         onRequestClose: trayWidget.trayOpen = false
@@ -512,6 +669,21 @@ PanelWindow {
         onOpenChanged: { if (open) closeOtherPopups([2, 3]) }
     }
 
+      PopupShell {
+          id: latencyPopup
+          sheetSource: "LatencySheet.qml"
+          // El widget ahora cuelga de taskWidget, asi que el ancla sube y baja
+          // con su alto. La hoja mide 379 de implicitHeight, y con -60 el
+          // panel se iria a y~-150. Con +40 queda entre y~-53 y y~85, o sea
+          // fuera de pantalla con pocas ventanas; PopupShell ahora clampea
+          // contra los bordes, pero +120 lo deja en pantalla sin clampear.
+          reposTopOffset: 120
+          open: latencyWidget.latencyOpen
+          anchorItem: latencyAnchor
+          onRequestClose: latencyWidget.latencyOpen = false
+          onOpenChanged: { if (open) closeOtherPopups([2, 4]) }
+      }
+
     PopupShell {
         id: wallpaperPopup
         sheetSource: "WallpaperSheet.qml"
@@ -520,7 +692,7 @@ PanelWindow {
         onRequestClose: wallpaperWidget.wallpaperOpen = false
         onOpenChanged: {
             if (open) {
-                closeOtherPopups([2, 4, 5])
+                closeOtherPopups([2, 5, 6])
                 if (wallpaperPopup.sheetItem)
                     wallpaperPopup.sheetItem.panel.refreshWallpapers()
             }
@@ -538,7 +710,7 @@ PanelWindow {
             if (sheetItem)
                 sheetItem.placeRequested.connect(openNewWindow)
         }
-        onOpenChanged: { if (open) closeOtherPopups([2, 5]) }
+        onOpenChanged: { if (open) closeOtherPopups([2, 6]) }
     }
 
     PopupShell {
@@ -549,7 +721,7 @@ PanelWindow {
         open: powerWidget.powerOpen
         anchorItem: powerAnchor
         onRequestClose: powerWidget.powerOpen = false
-        onOpenChanged: { if (open) closeOtherPopups([2, 6]) }
+        onOpenChanged: { if (open) closeOtherPopups([2, 7]) }
     }
 
     PopupShell {
@@ -558,7 +730,7 @@ PanelWindow {
         open: bluetoothWidget.bluetoothOpen
         anchorItem: bluetoothAnchor
         onRequestClose: bluetoothWidget.bluetoothOpen = false
-        onOpenChanged: { if (open) closeOtherPopups([7]) }
+        onOpenChanged: { if (open) closeOtherPopups([8]) }
     }
 
     PopupShell {
@@ -567,7 +739,22 @@ PanelWindow {
         open: internetWidget.internetOpen
         anchorItem: internetAnchor
         onRequestClose: internetWidget.internetOpen = false
-        onOpenChanged: { if (open) closeOtherPopups([8]) }
+        onOpenChanged: { if (open) closeOtherPopups([9]) }
+    }
+
+    PopupShell {
+        id: printerPopup
+        sheetSource: "PrinterSheet.qml"
+        open: printerWidget.printerOpen
+        anchorItem: printerAnchor
+        onRequestClose: printerWidget.printerOpen = false
+        onOpenChanged: {
+            if (open) {
+                closeOtherPopups([10])
+                if (printerPopup.sheetItem)
+                    printerPopup.sheetItem.panel.refreshPrinters()
+            }
+        }
     }
 
         PopupShell {
@@ -577,16 +764,48 @@ PanelWindow {
             open: colorEditorWidget.colorEditorOpen
             anchorItem: colorEditorAnchor
             onRequestClose: colorEditorWidget.colorEditorOpen = false
-            onOpenChanged: { if (open) closeOtherPopups([9]) }
+            onOpenChanged: { if (open) closeOtherPopups([11]) }
         }
 
-    PopupShell {
-        id: updatePopup
+      PopupShell {
+          id: servicePopup
+          sheetSource: "ServiceSheet.qml"
+          // El widget ahora cuelga de taskWidget, cuyo alto va de ~63px con 1
+          // ventana a ~201px con 5, asi que el ancla sube y baja unos 140px.
+          // PopupShell posiciona con anchor.y - implicitHeight/2 +
+          // reposTopOffset, sin clamping, asi que el offset tiene que servir
+          // para toda esa rango: la hoja mide 680 (implicitHeight 740 con el
+          // margen) y con +200 el panel se iria a y~-11 fuera de pantalla.
+          // Con +260 queda entre y=26 y y=164, siempre dentro.
+          reposTopOffset: 260
+          open: serviceWidget.serviceOpen
+          anchorItem: serviceAnchor
+          onRequestClose: serviceWidget.serviceOpen = false
+          onOpenChanged: { if (open) closeOtherPopups([13]) }
+      }
+
+      PopupShell {
+          id: streamPopup
+          sheetSource: "StreamSheet.qml"
+          // La hoja es corta (340x240, implicitHeight 300 con el margen de
+          // PopupShell), asi que con offset 0 el panel va de y~26 con 1 ventana
+          // abierta a y~164 con 5: siempre en pantalla. El clampeo de
+          // PopupShell cubre cualquier caso borde.
+          reposTopOffset: 0
+          open: streamWidget.streamOpen
+          anchorItem: streamAnchor
+          onRequestClose: streamWidget.streamOpen = false
+          // 14 es el indice de streamWidget en el mapa de closeOtherPopups.
+          onOpenChanged: { if (open) closeOtherPopups([14]) }
+      }
+
+      PopupShell {
+          id: updatePopup
         sheetSource: "UpdateSheet.qml"
         open: updateWidget.updateOpen
         anchorItem: updateAnchor
         onRequestClose: updateWidget.updateOpen = false
-        onOpenChanged: { if (open) closeOtherPopups([2, 10]) }
+        onOpenChanged: { if (open) closeOtherPopups([2, 12]) }
     }
 
     FileFloatingWindow {

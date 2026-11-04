@@ -37,8 +37,14 @@ PanelWindow {
             onRead: function(data) {
                 try {
                     var state = JSON.parse(data.trim())
-                    if (state.isDark !== undefined)
+                    if (state.isDark !== undefined) {
                         Theme.isDark = state.isDark
+                        gtkThemeChanger.command = [
+                            Quickshell.env("HOME") + "/.config/quickshell/scripts/swap-gtk-theme.sh",
+                            state.isDark ? "dark" : "light"
+                        ]
+                        gtkThemeChanger.running = true
+                    }
                 } catch(e) {}
             }
         }
@@ -54,6 +60,11 @@ PanelWindow {
 
     Process {
         id: kittyColorChanger
+        running: false
+    }
+
+    Process {
+        id: gtkThemeChanger
         running: false
     }
 
@@ -281,6 +292,11 @@ PanelWindow {
                     theme
                 ]
                 kittyColorChanger.running = true
+                gtkThemeChanger.command = [
+                    Quickshell.env("HOME") + "/.config/quickshell/scripts/swap-gtk-theme.sh",
+                    theme
+                ]
+                gtkThemeChanger.running = true
             }
         }
 

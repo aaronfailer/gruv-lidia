@@ -37,23 +37,55 @@ PanelWindow {
 
     property int _reposTop: 0
 
+    // Alto de la pantalla para clampear. root.height no sirve: este PanelWindow
+    // define implicitHeight, asi que su height es el de la hoja, no el de la
+    // pantalla. Quickshell.screens expone width/height directo (no geometry).
+    // Con varias pantallas clampea contra la primera, que es un supuesto
+    // razonable porque la barra vive en una sola.
+    function _screenHeight() {
+        const s = Quickshell.screens
+        return (s && s.length > 0) ? s[0].height : root.height
+    }
+
+    function _computeReposTop() {
+        if (!open || !anchorItem) return
+        const crudo = anchorItem.y + anchorItem.height / 2 - implicitHeight / 2 + reposTopOffset
+        // Sin este clamp un panel se sale de pantalla: los reposTopOffset son
+        // fijos pero el ancla se mueve con el alto dinamico de TaskWidget y la
+        // hoja cambia de alto segun los datos.
+        _reposTop = Math.max(0, Math.min(crudo, _screenHeight() - implicitHeight))
+    }
+
     onOpenChanged: {
         if (open) {
-            if (anchorItem)
-                _reposTop = anchorItem.y + anchorItem.height / 2 - implicitHeight / 2 + reposTopOffset
+            _computeReposTop()
             root._windowVisible = true
             focusTimer.restart()
         }
     }
 
-    onAnchorItemChanged: { if (open && anchorItem) _reposTop = anchorItem.y + anchorItem.height / 2 - implicitHeight / 2 + reposTopOffset }
-    onImplicitHeightChanged: { if (open && anchorItem) _reposTop = anchorItem.y + anchorItem.height / 2 - implicitHeight / 2 + reposTopOffset }
+    onAnchorItemChanged: _computeReposTop()
+    onImplicitHeightChanged: _computeReposTop()
+
+    // anchorItem.y no es una propiedad del PopupShell, asi que ningun handler
+    // de arriba se dispara cuando el widget se mueve. Sin esto un panel ya
+    // abierto se queda en la posicion vieja. Se daba con el panel de servicios,
+    // cuyo widget cuelga de recordIndicator y sube o baja con el alto dinamico
+    // de TaskWidget cada vez que se abre o cierra una ventana.
+    Connections {
+        target: root.anchorItem
+        function onYChanged() { root._computeReposTop() }
+        function onHeightChanged() { root._computeReposTop() }
+    }
 
     Timer {
         id: focusTimer
         interval: 150
         onTriggered: {
-            root.requestActivate()
+            // requestActivate() NO existe en Quickshell (QsWindow solo expone
+            // itemPosition/itemRect/mapFromItem). Llamarlo lanzaba un TypeError
+            // que abortaba este handler, asi que forceSearchFocus() nunca se
+            // ejecutaba y el foco de busqueda del popup no funcionaba.
             if (root.open && loader.item && loader.item.forceSearchFocus)
                 loader.item.forceSearchFocus()
         }
@@ -105,8 +137,21 @@ PanelWindow {
             }
 
             onItemChanged: {
-                if (loader.item && loader.item.requestClose)
+                if (!loader.item) return
+                if (loader.item.requestClose)
                     loader.item.requestClose.connect(root.requestClose)
+                // Contrato generico de "abierto": si la hoja declara esa
+                // propiedad, la mantengo sincronizada con el estado real del
+                // popup (root.open). Las 14 hojas que no la tienen no se ven
+                // afectadas por el check de la linea siguiente.
+                //
+                // Es mas fiable que leer Window.window dentro de la hoja: ese
+                // patron falla en silencio cuando la Window todavia no existe
+                // al instanciar la hoja, y saldria con abierto=false para
+                // siempre. A LatencyPanel le paso abierto porque la sonda de
+                // colchon solo debe correr con el popup abierto.
+                if (loader.item.abierto !== undefined)
+                    loader.item.abierto = Qt.binding(() => root.open)
             }
         }
     }

@@ -101,18 +101,12 @@ for ws in sorted(by_ws.keys()):
         cls = w.get("class", "")
         cmdline = w.get("cmdline")
         exe = w.get("exe")
-        tmux_session = w.get("tmux_session")
         addr = w.get("address", "")
 
         log(f"  [{ws}] {cls}: cmdline={cmdline}")
 
-        # ── Tmux session ──
-        if tmux_session and exe and "kitty" in exe.lower():
-            launch = [exe, "-e", "tmux", "new-session", "-A", "-s", tmux_session]
-            log(f"    → kitty + tmux: {tmux_session}")
-
         # ── Flatpak ──
-        elif is_flatpak(cmdline):
+        if is_flatpak(cmdline):
             cmdline = clean_cmdline(cmdline)
             launch = cmdline
             log(f"    → flatpak (shell=True)")

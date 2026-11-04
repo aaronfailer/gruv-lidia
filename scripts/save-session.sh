@@ -1,6 +1,6 @@
 #!/bin/bash
 # save-session.sh — Guarda estado de la sesion Hyprland
-# Detecta: nativas, flatpaks, wine, appimage, steam, tmux
+# Detecta: nativas, flatpaks, wine, appimage, steam
 LOG="$HOME/.cache/session-save.log"
 TMP_CLIENTS=$(mktemp)
 hyprctl clients -j 2>/dev/null > "$TMP_CLIENTS"
@@ -41,55 +41,6 @@ def _cmdline_list(pid):
         return [p.decode("utf-8", errors="replace") for p in raw.split(b"\0") if p]
     except Exception:
         return None
-
-# ── tmux session detection ───────────────────────────────
-
-def find_tmux_sessions(terminal_pids):
-    """Return (mapping, orphaned) mapping: pid->session_name, orphaned: [session_names]"""
-    mapping = {}
-    orphaned = []
-
-    # Method 1: attached clients matched to terminal PIDs
-    try:
-        fp_out = subprocess.run(
-            ["tmux", "list-clients", "-F", "#{client_pid} #{session_name}"],
-            capture_output=True, text=True, timeout=5
-        ).stdout
-        for line in fp_out.strip().split('\n'):
-            parts = line.split()
-            if len(parts) >= 2 and parts[0].isdigit():
-                client_pid = int(parts[0])
-                session_name = parts[1]
-                p = client_pid
-                while p > 1:
-                    if p in terminal_pids:
-                        mapping[p] = session_name
-                        break
-                    try:
-                        with open(f"/proc/{p}/status") as f:
-                            for l in f:
-                                if l.startswith("PPid:"):
-                                    p = int(l.split()[1], 10)
-                                    break
-                    except Exception:
-                        break
-    except Exception as e:
-        log(f"  tmux list-clients fallo: {e}")
-
-    # Method 2: orphaned sessions (no client attached)
-    try:
-        fp_out = subprocess.run(
-            ["tmux", "list-sessions", "-F", "#{session_name}"],
-            capture_output=True, text=True, timeout=5
-        ).stdout
-        for line in fp_out.strip().split('\n'):
-            sn = line.strip()
-            if sn and sn not in mapping.values():
-                orphaned.append(sn)
-    except Exception as e:
-        log(f"  tmux list-sessions fallo: {e}")
-
-    return mapping, orphaned
 
 # ── Flatpak detection (fixed) ────────────────────────────
 
@@ -263,14 +214,6 @@ def detect_steam(pid, exe, cls, cmdline_parts):
 
 # ── main processing ──────────────────────────────────────
 
-all_pids = {c["pid"] for c in clients if c.get("pid", 0) > 0}
-tmux_mapping, orphaned_tmux = find_tmux_sessions(all_pids)
-
-if tmux_mapping:
-    log(f"  tmux attached: {tmux_mapping}")
-if orphaned_tmux:
-    log(f"  tmux orphaned: {orphaned_tmux}")
-
 save = []
 seen_cmdlines = set()
 
@@ -329,16 +272,6 @@ for c in clients:
                 if cmdline:
                     entry["cmdline"] = cmdline
             log(f"  {cls}: fallback generic exe={exe}")
-
-    # Tmux session detection
-    if pid in tmux_mapping:
-        entry["tmux_session"] = tmux_mapping[pid]
-        log(f"  {cls}: tmux_session={tmux_mapping[pid]}")
-    elif "kitty" in cls.lower() and orphaned_tmux:
-        # No attached client but orphaned sessions exist
-        entry["tmux_session"] = orphaned_tmux[0]
-        entry["tmux_orphaned"] = orphaned_tmux
-        log(f"  {cls}: tmux_orphaned={orphaned_tmux[0]}")
 
     if entry.get("cmdline"):
         # Dedup: skip same app on same workspace

@@ -13,6 +13,11 @@ class NotifMonitor:
         self.pending = {}
         self.next_id = int(time.time() * 1000) % 1000000
         self.load_state()
+        # Ensure the file exists from startup. NotificationPanel.qml polls it
+        # every 2s via FileView; without this it logs a warning until the
+        # first notification arrives, flooding the quickshell log.
+        if not os.path.exists(NOTIF_FILE):
+            self.write_state()
         self.run()
 
     def load_state(self):

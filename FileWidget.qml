@@ -28,8 +28,7 @@ Item {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: {
-            if (root.onToggle) root.onToggle()
-            else root.fileOpen = !root.fileOpen
+            Quickshell.execDetached(["nemo", Quickshell.env("HOME")])
         }
     }
 }

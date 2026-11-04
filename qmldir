@@ -1,4 +1,6 @@
 singleton Theme 1.0 Theme.qml
+singleton ServiceStore 1.0 ServiceStore.qml
+singleton StreamStore 1.0 StreamStore.qml
 BluetoothPanel 1.0 BluetoothPanel.qml
 BluetoothSheet 1.0 BluetoothSheet.qml
 BluetoothWidget 1.0 BluetoothWidget.qml
@@ -9,6 +11,9 @@ CalendarPanel 1.0 CalendarPanel.qml
 CalendarSheet 1.0 CalendarSheet.qml
 ClockWidget 1.0 ClockWidget.qml
 LeftBar 1.0 LeftBar.qml
+LatencyPanel 1.0 LatencyPanel.qml
+LatencySheet 1.0 LatencySheet.qml
+LatencyWidget 1.0 LatencyWidget.qml
 MenuAppItem 1.0 MenuAppItem.qml
 MenuPanel 1.0 MenuPanel.qml
 MenuPlaceButton 1.0 MenuPlaceButton.qml
@@ -26,6 +31,9 @@ PopupShell 1.0 PopupShell.qml
 PowerPanel 1.0 PowerPanel.qml
 PowerSheet 1.0 PowerSheet.qml
 PowerWidget 1.0 PowerWidget.qml
+PrinterPanel 1.0 PrinterPanel.qml
+PrinterSheet 1.0 PrinterSheet.qml
+PrinterWidget 1.0 PrinterWidget.qml
 RecordIndicator 1.0 RecordIndicator.qml
 RightBorder 1.0 RightBorder.qml
 SheetCanvas 1.0 SheetCanvas.qml
@@ -63,4 +71,10 @@ ColorEditorWidget 1.0 ColorEditorWidget.qml
 UpdatePanel 1.0 UpdatePanel.qml
 UpdateSheet 1.0 UpdateSheet.qml
 UpdateWidget 1.0 UpdateWidget.qml
-
+ServicePanel 1.0 ServicePanel.qml
+ServiceRow 1.0 ServiceRow.qml
+ServiceSheet 1.0 ServiceSheet.qml
+ServiceWidget 1.0 ServiceWidget.qml
+StreamPanel 1.0 StreamPanel.qml
+StreamSheet 1.0 StreamSheet.qml
+StreamWidget 1.0 StreamWidget.qml
