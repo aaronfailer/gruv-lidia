@@ -752,6 +752,14 @@ msg "deploy_perm"
 chmod +x "$SCRIPT_DIR"/*.py 2>/dev/null || true
 chmod +x "$SCRIPT_DIR"/*.sh 2>/dev/null || true
 chmod +x "$SCRIPT_DIR"/scripts/* 2>/dev/null || true
+
+# Portability: replace hardcoded home paths in config files
+echo "  Adjusting hardcoded paths for current user ($HOME)..."
+while IFS= read -r -d '' f; do
+  if grep -q "/home/aaronfailer" "$f" 2>/dev/null; then
+    sed -i "s|/home/aaronfailer|$HOME|g" "$f"
+  fi
+done < <(find "$SCRIPT_DIR" -type f \( -name '*.qml' -o -name '*.sh' -o -name '*.py' -o -name '*.conf' -o -name '*.service' -o -name '*.desktop' \) -not -path '*/.git/*' -print0 2>/dev/null)
 echo "  $(msg "copied")"
 echo ""
 
@@ -919,6 +927,28 @@ if [ -n "${KB_LAYOUT:-}" ]; then
     fi
   fi
   echo "  ✓ Keyboard: ${KB_LAYOUT} (system + Hyprland)"
+fi
+echo ""
+
+# ═══════════════════════════════════════════════════════════════
+# SERVICES + REQUIRED DIRS + VERIFICATION
+# ═══════════════════════════════════════════════════════════════
+
+echo "==> $( [ "$LANG_SEL" = "es" ] && echo "Habilitando servicios base..." || echo "Enabling base services..." )"
+sudo systemctl enable --now NetworkManager 2>/dev/null || true
+sudo systemctl enable --now bluetooth 2>/dev/null || true
+systemctl --user enable --now pipewire pipewire-pulse wireplumber 2>/dev/null || true
+
+mkdir -p "$HOME/.local/bin" "$HOME/.local/state/quickshell" "$HOME/.cache/quickshell" "$WALLPAPER_DIR" 2>/dev/null || true
+xdg-user-dirs-update 2>/dev/null || true
+
+echo "==> $( [ "$LANG_SEL" = "es" ] && echo "Verificación" || echo "Verification" )"
+MISSING=0
+for cmd in quickshell hyprctl pipewire wpctl nmcli bluetoothctl jq python wtype; do
+  if command -v "$cmd" &>/dev/null; then echo "  ✓ $cmd"; else echo "  ✗ falta: $cmd"; MISSING=1; fi
+done
+if [ "$MISSING" -ne 0 ]; then
+  echo "  ⚠ Algunos comandos faltan. Reejecutá el instalador o instalalos manualmente con pacman/paru."
 fi
 echo ""
 
