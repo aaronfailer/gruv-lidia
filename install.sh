@@ -246,14 +246,22 @@ echo ""
 
 REQUIRED_PKGS=(
   quickshell
+  hyprland
+  hyprpaper
+  xdg-desktop-portal-hyprland
+  xdg-desktop-portal-gtk
+  qt5-wayland
+  qt6-wayland
+  pipewire
   wireplumber
   pipewire-pulse
+  pipewire-alsa
   bluez
   bluez-utils
   networkmanager
   swaync
-  hyprland
-  hyprpaper
+  polkit
+  polkit-gnome
   fuzzel
   kitty
   python
@@ -273,9 +281,18 @@ REQUIRED_PKGS=(
   rate-mirrors
   flatpak
   xclip
+  grim
   slurp
   wf-recorder
   wtype
+  git
+  base-devel
+  libnotify
+  xdg-utils
+  xdg-user-dirs
+  noto-fonts
+  noto-fonts-emoji
+  tmux
 )
 
 FONT_PKGS=(
