@@ -37,7 +37,14 @@ Item {
     property int nproc: 1
     property string lastSample: ""
     property string lastGpuSample: ""
+    property string lastNetSample: ""
     property int dupKeys: 0
+
+    // Historial corto por unidad y recurso para la minitendencia del detalle.
+    // Se llena con la muestra instantanea de cada carril (1s RAM/CPU/disco,
+    // 5s red, 3s GPU) y se lee con tick, igual que el resto de las bindings.
+    readonly property int sparkMax: 24
+    property var sparkHist: ({})
 
     // Orden activo. "none" = sin ordenar, mantiene agrupado por scope.
     property string sortKey: "none"
@@ -50,6 +57,13 @@ Item {
     }
 
     function blockUnavailable(k) {
+        // DISCO y RED si se miden, pero la explicacion sigue siendo util: sus
+        // contadores vienen de /proc/<pid>/io y de IPAccounting, no de cgroups,
+        // y tienen una cadencia mas lenta que RAM/CPU.
+        if (k === "disk")
+            return "DISCO: tasa por proceso leida de /proc/<pid>/io (ventana de 5 muestras)."
+        if (k === "net")
+            return "RED: IPIngressBytes/IPEgressBytes por unidad (solo sistema, cada 5s)."
         return ""
     }
 
@@ -96,6 +110,10 @@ Item {
         if (/^xdg-(desktop-)?portal/.test(n)) return riskCritical
         if (/^xdg-permission-store\.service$/.test(n)) return riskCritical
         if (/^at-spi/.test(n)) return riskCritical
+        // Sin el gestor de sesion grafica o la fuente de estado de energia se
+        // cae el escritorio o dejan de funcionar los perfiles/baterias.
+        if (/^(gdm|sddm|lightdm|plasmalogin)/.test(n)) return riskCritical
+        if (/^upower\.service$/.test(n)) return riskCritical
         // Esta en el grafo de graphical.target pero no es plomería crítica.
         if (bootChain.indexOf(n) >= 0) return riskCaution
         return riskSafe
@@ -114,6 +132,8 @@ Item {
             return "Infraestructura del sistema o de tu sesión: detenerlo rompe el escritorio o el arranque. Sin botón a propósito."
         if (r === riskCaution)
             return "Está en la cadena de arranque de graphical.target, pero no es indispensable para el escritorio."
+        if (u.scope === "system")
+            return "No participa del arranque: se puede detener, pero pide autenticación de administrador."
         return "No participa del arranque: se puede detener sin romper la sesión."
     }
 
@@ -179,7 +199,9 @@ Item {
         if (sortKey === "gpu") return u.gpuAct
         if (sortKey === "disk") return u.diskBps
         if (sortKey === "net") return u.netRxBps + u.netTxBps
-        return -1
+        // Sin chip activo la barra de cada fila muestra CPU: es el recurso que
+        // mas cambia y asi se ve consumo en vivo sin tener que elegir un chip.
+        return u.cpuPct
     }
 
     function byKey(k) {
@@ -211,10 +233,12 @@ Item {
     }
 
     // =====================================================================
-    // Fase 2: acciones. Solo servicios de usuario, que no piden root ni
-    // polkit y por lo tanto no pueden quedar colgados esperando un dialogo.
+    // Fase 2: acciones. Las unidades de usuario van directo con systemctl
+    // --user. Las de sistema van por pkexec: el agente de polkit de la sesion
+    // pide la clave, timeout corta la espera si no se responde.
     // =====================================================================
     property string actionUnit: ""
+    property string actionKey: ""
     property string actionMsg: ""
     property bool actionOk: false
     property bool actionUndoable: false
@@ -226,15 +250,13 @@ Item {
 
     function canStop(u) {
         if (!u) return false
-        if (u.scope !== "user") return false
         if (riskOf(u) === riskCritical) return false
-        return true
+        return u.scope === "user" || u.scope === "system"
     }
 
     function blockReason(u) {
         if (!u) return ""
         if (riskOf(u) === riskCritical) return "bloqueado"
-        if (u.scope !== "user") return "solo lectura: pide root"
         return ""
     }
 
@@ -268,36 +290,60 @@ Item {
         if (!canStop(u)) return
         actProc.verb = "stop"
         actProc.unit = u.name
+        actProc.scope = u.scope
         actProc.running = true
     }
 
-    function startUnit(name) {
+    // El boton "revertir" guarda la clave (scope + nombre), no el nombre
+    // pelado: hay unidades con el mismo nombre en sistema y en sesion.
+    // Despues de un stop la unidad NO sigue en `units` (el carril lento solo
+    // lista --state=running), asi que la clave se parsea aunque no este.
+    function startUnit(key) {
+        const k = String(key)
+        const u = byKey(k) || byName(k)
+        const scope = u ? u.scope : (k.indexOf("s:") === 0 ? "system" : "user")
+        const name = u ? u.name : k.replace(/^[su]:/, "")
+        if (name === "") return
+        // Solo se puede revertir lo que se pudo detener.
+        if (u && !canStop(u)) return
+        if (riskOf({ name: name }) === riskCritical) return
         actProc.verb = "start"
         actProc.unit = name
+        actProc.scope = scope
         actProc.running = true
     }
 
     Process {
         id: actProc
         property string unit: ""
+        property string scope: "user"
         property string verb: "stop"
-        command: ["bash", "-c",
-            "systemctl --user " + root.verb + " " + root.shellQuote(root.unit) + " 2>&1"]
+        command: ["bash", "-c", actProc.scope === "system"
+            ? "/usr/bin/timeout 90 /usr/bin/pkexec /usr/bin/systemctl " + actProc.verb + " "
+              + root.shellQuote(actProc.unit) + " 2>&1"
+            : "/usr/bin/systemctl --user " + actProc.verb + " "
+              + root.shellQuote(actProc.unit) + " 2>&1"]
         stdout: StdioCollector {
             id: actOut
             waitForEnd: true
         }
         onExited: function(code) {
             const out = actOut.data.toString().trim()
+            const rootWord = actProc.scope === "system" ? " (root)" : ""
             root.actionOk = (code === 0)
-            root.actionUnit = root.unit
+            root.actionUnit = actProc.unit
+            root.actionKey = keyOf(actProc.scope, actProc.unit)
             if (root.actionOk) {
-                root.actionMsg = root.verb === "stop" ? "detenido" : "reiniciado"
+                root.actionMsg = (actProc.verb === "stop" ? "detenido" : "reiniciado") + rootWord
+            } else if (code === 124) {
+                root.actionMsg = "cancelado: expiro la autenticacion"
+            } else if (code === 1 && out === "") {
+                root.actionMsg = "cancelado o sin permiso"
             } else {
                 const first = out.split("\n")[0]
                 root.actionMsg = first !== "" ? first : ("fallo, codigo " + code)
             }
-            root.actionUndoable = (root.verb === "stop" && root.actionOk)
+            root.actionUndoable = (actProc.verb === "stop" && root.actionOk)
             root.actionVisible = true
             undoTimer.restart()
             // La lista de unidades cambio: hay que recargar el carril lento.
@@ -323,6 +369,58 @@ Item {
     property var cpuHist: ({})
 
     readonly property int histMax: 5
+
+    // Tasa de UN solo intervalo, para la tendencia. rateFrom() usa la ventana
+    // de 5 muestras porque el numero de orden salta menos; aca queremos justo
+    // lo contrario: ver el cambio de este ultimo segundo.
+    function deltaRate(h, perCpu) {
+        if (!h || h.length < 2) return -1
+        const a = h[h.length - 2]
+        const b = h[h.length - 1]
+        const dt = b[0] - a[0]
+        if (dt <= 0) return -1
+        const dv = b[1] - a[1]
+        if (dv < 0) return -1
+        // cpu.stat viene en nanosegundos y el reloj en microsegundos: ns/us
+        // /10/nproc da el porcentaje. Los bytes vienen en bytes/us, asi que
+        // hay que pasarlos a bytes/s con el factor 1e6.
+        return perCpu ? (dv / dt) / 10 / nproc : (dv / dt) * 1000000
+    }
+
+    // sparkHist[key] = { ram:[], cpu:[], gpu:[], disk:[], net:[] }
+    // Los valores son crudos (bytes/s, %, etc.); la escala se aplica al pintar.
+    function pushSpark(key, metric, v) {
+        let h = sparkHist[key]
+        if (h === undefined) {
+            h = { ram: [], cpu: [], gpu: [], disk: [], net: [] }
+            sparkHist[key] = h
+        }
+        let a = h[metric]
+        if (a === undefined) {
+            a = []
+            h[metric] = a
+        }
+        if (v >= 0) a.push(v)
+        while (a.length > sparkMax) a.shift()
+    }
+
+    function sparkValue(key, metric, idx) {
+        const h = sparkHist[key]
+        if (!h) return 0
+        const a = h[metric]
+        if (!a || a.length === 0) return 0
+        // Alineado a la derecha: la muestra mas nueva siempre en el ultimo slot.
+        const i = idx - (sparkMax - a.length)
+        if (i < 0 || i >= a.length) return 0
+        return a[i]
+    }
+
+    function sparkFrac(key, metric, max, idx) {
+        if (!(max > 0)) return 0
+        const v = sparkValue(key, metric, idx)
+        if (v < 0) return 0
+        return Math.min(1, v / max)
+    }
 
     function pushSample(k, tUs, ns) {
         let h = cpuHist[k]
@@ -386,6 +484,7 @@ Item {
             const l = lines[i].trim()
             if (l.indexOf("###NET") === 0) {
                 tUs = parseInt(l.split("\t")[1], 10)
+                lastNetSample = stamp(tUs)
                 continue
             }
             if (l.indexOf("###ND") === 0) continue
@@ -421,9 +520,12 @@ Item {
                 u.netOk = false
                 continue
             }
-            u.netRxBps = (b[1] - a[1]) / dUs
-            u.netTxBps = (b[2] - a[2]) / dUs
+            // El reloj es en microsegundos: sin el factor 1e6 la tasa sale en
+            // bytes/us y fmtRate la mostraba como 0B/s aunque hubiera trafico.
+            u.netRxBps = ((b[1] - a[1]) / dUs) * 1000000
+            u.netTxBps = ((b[2] - a[2]) / dUs) * 1000000
             u.netOk = true
+            pushSpark(key, "net", u.netRxBps + u.netTxBps)
         }
     }
 
@@ -442,8 +544,8 @@ Item {
         diskHist[k] = h
     }
 
-    // bytes/s = (dBytes / dMicrosegundos). Sin division extra: a diferencia de
-    // la CPU, el I/O no se reparte entre nucleos, asi que va directo.
+    // bytes/s = (dBytes / dMicrosegundos) * 1e6. Sin division por nucleos: a
+    // diferencia de la CPU, el I/O no se reparte entre ellos.
     function diskRateFrom(k) {
         const h = diskHist[k]
         if (h === undefined || h.length < 2) return -1
@@ -459,7 +561,7 @@ Item {
             h.push([b[0], b[1]])
             return -1
         }
-        return dBytes / dUs
+        return (dBytes / dUs) * 1000000
     }
 
     // Hora corta. toLocaleTimeString() mete el nombre de la zona horaria
@@ -469,6 +571,19 @@ Item {
         const d = new Date(tUs / 1000)
         const p = function (n) { return (n < 10 ? "0" : "") + n }
         return p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds())
+    }
+
+    // Edad de una muestra con formato HH:MM:SS, para saber si un carril lento
+    // (GPU, red) sigue siendo reciente. Se reevalua con el tick de 1s.
+    function ageOf(s) {
+        if (!s) return "-"
+        const p = s.split(":")
+        if (p.length !== 3) return s
+        const d = new Date()
+        d.setHours(parseInt(p[0], 10), parseInt(p[1], 10), parseInt(p[2], 10), 0)
+        const sec = Math.max(0, Math.round((Date.now() - d.getTime()) / 1000))
+        if (sec < 60) return "hace " + sec + "s"
+        return "hace " + Math.floor(sec / 60) + "m"
     }
 
     function parseFast(raw) {
@@ -492,14 +607,21 @@ Item {
             const cpu = parseInt(f[2], 10)
             u.ramBytes = ram
             u.ramOk = ram >= 0
-            if (cpu >= 0) pushSample(key, tUs, cpu)
+            if (ram >= 0) pushSpark(key, "ram", ram)
+            if (cpu >= 0) {
+                pushSample(key, tUs, cpu)
+                pushSpark(key, "cpu", deltaRate(cpuHist[key], true))
+            }
             u.pids = f[3] === "" ? [] : f[3].split(",")
             u.cpuPct = rateFrom(key)
             // 5º campo: I/O de disco acumulado. -1 cuando la unidad no tiene
             // ningun pid legible, que es distinto de "no escribe nada" (0).
             if (f.length >= 5) {
                 const dsk = parseInt(f[4], 10)
-                if (dsk >= 0) pushDiskSample(key, tUs, dsk)
+                if (dsk >= 0) {
+                    pushDiskSample(key, tUs, dsk)
+                    pushSpark(key, "disk", deltaRate(diskHist[key], false))
+                }
                 u.diskBps = diskRateFrom(key)
                 u.diskOk = dsk >= 0
             }
@@ -511,7 +633,7 @@ Item {
     }
 
     // =====================================================================
-    // Carril GPU: bajo demanda cada 8s. ~59ms medidos.
+    // Carril GPU: bajo demanda cada 3s. ~59ms medidos.
     // =====================================================================
     property var gpuByPid: ({})
 
@@ -536,6 +658,10 @@ Item {
         }
         gpuByPid = m
         applyGpuToUnits()
+        // Solo aca, no en applyGpuToUnits(): esa funcion se llama tambien en
+        // cada tick rapido y duplicaria muestras de una fuente que tarda 3s.
+        for (let i = 0; i < units.length; i++)
+            pushSpark(units[i].key, "gpu", units[i].gpuAct)
         tick++
     }
 
@@ -833,9 +959,10 @@ Item {
       }
 
       Timer {
-          // 8s: nvidia-smi cuesta 59ms por llamada, asi que cada segundo seria
-          // 6% de un nucleo. La GPU cambia mucho mas lento que la CPU.
-          interval: 8000
+          // 3s: nvidia-smi cuesta 59ms por llamada, asi que cada segundo seria
+          // 6% de un nucleo y 3s queda en 2%. Antes era 8s y la tendencia del
+          // detalle se veia en escalones muy grandes.
+          interval: 3000
           running: root.active
           repeat: true
           onTriggered: gpuProc.running = true

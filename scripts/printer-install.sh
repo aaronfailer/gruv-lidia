@@ -22,6 +22,17 @@ SELECTED_PPD=""
 SELECTED_MODEL=""
 HAS_DIAGNOSTIC=0
 
+# lpadmin exige pertenecer al grupo lpadmin. Si el script lo lanza Quickshell
+# no hay TTY para una contrasena interactiva: usa sudo -n o pkexec.
+LPADMIN=(lpadmin)
+if ! id -nG | tr ' ' '\n' | grep -qx lpadmin; then
+    if sudo -n true 2>/dev/null; then
+        LPADMIN=(sudo -n lpadmin)
+    elif command -v pkexec >/dev/null 2>&1; then
+        LPADMIN=(pkexec lpadmin)
+    fi
+fi
+
 ask_yes_no() {
     local prompt="$1" default="${2:-n}" ans
     local ddisp
@@ -103,7 +114,11 @@ if command -v lsusb >/dev/null 2>&1; then
     fi
 fi
 
-USB_URI_VAL=$(lpinfo -v 2>/dev/null | grep -oE "usb://[^? ]+" | head -1 || true)
+# HPLIP suele anunciar primero el backend hp:/usb/... (es el que usa la cola
+# HP_InkTank310); si no aparece, caemos al usb:// generico. Se conserva el
+# URI tal cual (con %20) porque es lo que lpadmin necesita.
+USB_URI_VAL=$(lpinfo -v 2>/dev/null | grep -oE 'hp:/usb/[^? ]+' | head -1 || true)
+[ -z "$USB_URI_VAL" ] && USB_URI_VAL=$(lpinfo -v 2>/dev/null | grep -oE 'usb://[^? ]+' | head -1 || true)
 NET_URIS=$(lpinfo -v 2>/dev/null | grep -iE "network|dnssd|ipp|socket" | head -5 || true)
 
 hr
@@ -209,12 +224,22 @@ if [ -z "$USB_URI_VAL" ]; then
 fi
 
 SELECTED_URI="$USB_URI_VAL"
-SELECTED_MODEL=$(echo "$USB_URI_VAL" | sed -E 's|usb://([^?]*).*|\1|' | tr '/' ' ' | tr '_' ' ' | sed 's/%20/ /g' | xargs)
+SELECTED_MODEL=$(printf '%s' "$USB_URI_VAL" | sed -E 's/\?.*$//' | sed -E 's#^(hp:/usb/|usb://)##' | tr '/' ' ' | tr '_' ' ' | sed 's/%20/ /g' | xargs)
 echo ""
 info "Modelo detectado: ${C_BOLD}$SELECTED_MODEL${C_RESET}"
 echo "   URI: $SELECTED_URI"
 
 norm() { echo "$1" | tr '[:upper:]' '[:lower:]' | tr -cd '[:alnum:]'; }
+
+# La serie Ink Tank 310 tiene PPD propio. La busqueda generica por tokens a
+# veces elige otro driver hpcups, asi que lo forzamos cuando el modelo coincide.
+prefer_specific_ppd() {
+    if echo "$SELECTED_MODEL" | grep -qiE 'ink.?tank.?310'; then
+        local specific
+        specific=$(lpinfo -m 2>/dev/null | grep -iE 'hp-ink_tank_310_series\.ppd' | head -1 || true)
+        [ -n "$specific" ] && FIND_PPD="$specific"
+    fi
+}
 
 MATCHED_QUEUE=""
 if [ -n "$EXISTING_LINES" ]; then
@@ -249,6 +274,7 @@ else
         fi
     fi
     [ -z "$FIND_PPD" ] && FIND_PPD=$(lpinfo -m 2>/dev/null | grep -iE "hpcups" | head -1 || true)
+    prefer_specific_ppd
 
     NEW_QUEUE="HP_$(echo "$SELECTED_MODEL" | tr ' -+' '__' | tr -s '_' | sed 's/[^a-zA-Z0-9_]//g' | head -c 40)"
     echo ""
@@ -266,6 +292,7 @@ else
         if [ -z "$FIND_PPD" ]; then
             warn "No se encontró un PPD exacto; probando con el driver genérico de HP."
             FIND_PPD=$(lpinfo -m 2>/dev/null | grep -iE "hpcups" | head -1 || true)
+            prefer_specific_ppd
         fi
         if [ -z "$FIND_PPD" ]; then
             err "No hay ningún PPD de HP disponible (¿falta hplip?)."
@@ -273,7 +300,7 @@ else
             msg_final="${C_RED} No hay driver (PPD) para este modelo. Revisar hplip / hp-setup.${C_RESET}"
             HAS_DIAGNOSTIC=1
         else
-            if lpadmin -p "$NEW_QUEUE" -E -v "$SELECTED_URI" -m "$FIND_PPD"; then
+            if "${LPADMIN[@]}" -p "$NEW_QUEUE" -E -v "$SELECTED_URI" -m "$FIND_PPD"; then
                 ok "Cola '$NEW_QUEUE' creada."
                 QUEUE_NAME="$NEW_QUEUE"
                 SELECTED_QUEUE="$NEW_QUEUE"
@@ -281,7 +308,7 @@ else
                 NEWLY_INSTALLED=1
             else
                 err "lpadmin falló al crear la cola (¿permisos?)."
-                msg_final="${C_RED} No se pudo crear la cola CUPS. Se necesita lpadmin (grupo wheel/lpadmin).${C_RESET}"
+                msg_final="${C_RED} No se pudo crear la cola CUPS. Agregá al usuario al grupo lpadmin o habilitá sudo/pkexec.${C_RESET}"
                 HAS_DIAGNOSTIC=1
             fi
         fi
@@ -294,7 +321,7 @@ fi
 CUR_DEF=$(lpstat -d 2>/dev/null | sed 's/.*: //' | tr -d ' ')
 if [ -z "$CUR_DEF" ] || echo "$CUR_DEF" | grep -qi "no system default destination"; then
     if [ -n "$QUEUE_NAME" ]; then
-        lpadmin -d "$QUEUE_NAME"
+        "${LPADMIN[@]}" -d "$QUEUE_NAME"
         ok "Establecida '$QUEUE_NAME' como predeterminada."
     fi
 else

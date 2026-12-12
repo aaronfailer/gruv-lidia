@@ -75,15 +75,13 @@ PanelWindow {
         function onOverridesChanged() { bottomCanvas.requestPaint() }
     }
 
-    Timer {
-        id: wallpaperTimer
-        interval: 500
-        onTriggered: {
-            delayedWallpaper.targetPath = Theme.isDark
-                ? Quickshell.env("HOME") + "/Wallpapers/Wallpaper-imagen/whitetheme.jpg"
-                : Quickshell.env("HOME") + "/Wallpapers/Wallpaper-imagen/darktheme.jpg"
-            delayedWallpaper.running = true
-        }
+    // Se llama al final de themeAnim, cuando Theme.toggle() ya cambio isDark:
+    // dark -> darktheme.jpg, light -> whitetheme.jpg.
+    function applyThemeWallpaper() {
+        delayedWallpaper.targetPath = Theme.isDark
+            ? Quickshell.env("HOME") + "/Wallpapers/Wallpaper-imagen/darktheme.jpg"
+            : Quickshell.env("HOME") + "/Wallpapers/Wallpaper-imagen/whitetheme.jpg"
+        delayedWallpaper.running = true
     }
 
     Canvas {
@@ -191,10 +189,7 @@ PanelWindow {
         MouseArea {
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                wallpaperTimer.restart()
-                themeAnim.restart()
-            }
+                onClicked: themeAnim.restart()
         }
     }
 
@@ -225,6 +220,13 @@ PanelWindow {
                 weatherOpen = true
             }
             onExited: weatherCloseTimer.restart()
+            // El hover ya abre; el click permite cerrar explicitamente.
+            onClicked: {
+                if (weatherOpen) {
+                    weatherCloseTimer.stop()
+                    weatherOpen = false
+                }
+            }
         }
     }
 
@@ -283,6 +285,8 @@ PanelWindow {
         }
 
         ScriptAction { script: Theme.toggle() }
+
+        ScriptAction { script: applyThemeWallpaper() }
 
         ScriptAction {
             script: {

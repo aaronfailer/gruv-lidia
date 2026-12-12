@@ -1,4 +1,5 @@
 #!/bin/bash
 # Guarda la sesion y cierra Hyprland
 $HOME/.config/quickshell/scripts/save-session.sh
-hyprctl dispatch exit
+touch /tmp/hyprland-session-restore-flag
+hyprctl dispatch 'hl.dsp.exit()'

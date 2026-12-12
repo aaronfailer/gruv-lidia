@@ -15,6 +15,11 @@ Item {
     width: sheetWidth
     height: bodyHeight
 
+    // Lo inyecta WeatherPopup: el fetch de boot y el timer de 30 min solo
+    // corren con el popup abierto. El widget de la barra tiene su propio
+    // poll cada 5 min y no depende de esta hoja.
+    property bool abierto: false
+
     property string locationName: ""
     property string currentTemp: "--"
     property string tempMin: "--"
@@ -232,12 +237,16 @@ Item {
     Timer {
         id: refreshTimer
         interval: 1800000
-        running: true
+        running: abierto
         repeat: true
         onTriggered: sheet.fetchWeather()
     }
 
-    Component.onCompleted: fetchWeather()
+    // El fetch arranca al abrir el popup, no en boot: asi la hoja cerrada
+    // no hace pedidos de red cada 30 min ni al arrancar quickshell.
+    onAbiertoChanged: {
+        if (abierto) fetchWeather()
+    }
 
     Canvas {
         anchors.horizontalCenter: parent.horizontalCenter

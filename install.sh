@@ -275,6 +275,7 @@ REQUIRED_PKGS=(
   xclip
   slurp
   wf-recorder
+  wtype
 )
 
 FONT_PKGS=(
@@ -323,6 +324,43 @@ echo "  Shell tools (recommended):"
 for p in "${SHELL_PKGS[@]}"; do
   echo "    - $p"
 done
+echo ""
+
+# ═══════════════════════════════════════════════════════════════
+# LOCALE & KEYBOARD CONFIGURATION
+# ═══════════════════════════════════════════════════════════════
+
+echo "==> $( [ "$LANG_SEL" = "es" ] && echo "Idioma del sistema y teclado" || echo "System language and keyboard" )"
+echo ""
+if [ "$LANG_SEL" = "es" ]; then
+  echo "  Configurar idioma del sistema (locale) y teclado."
+  echo "  1) Español Argentina (es_AR.UTF-8) + teclado Latinoamericano (latam) [recomendado]"
+  echo "  2) Español Latinoamérica (es_MX.UTF-8) + teclado Latinoamericano (latam)"
+  echo "  3) Español España (es_ES.UTF-8) + teclado Español (es)"
+  echo "  4) English (en_US.UTF-8) + US keyboard (us)"
+  echo "  5) Omitir / configurar manualmente"
+  echo -n "  Elegir [1-5]: "
+else
+  echo "  Configure system locale and keyboard layout."
+  echo "  1) Spanish Argentina (es_AR.UTF-8) + Latin American keyboard (latam) [recommended]"
+  echo "  2) Spanish Latin America (es_MX.UTF-8) + Latin American keyboard (latam)"
+  echo "  3) Spanish Spain (es_ES.UTF-8) + Spanish keyboard (es)"
+  echo "  4) English (en_US.UTF-8) + US keyboard (us)"
+  echo "  5) Skip / configure manually"
+  echo -n "  Choose [1-5]: "
+fi
+read -r locale_choice
+case "$locale_choice" in
+  2) SYS_LOCALE="es_MX.UTF-8"; KB_LAYOUT="latam"; KB_VARIANT="" ;;
+  3) SYS_LOCALE="es_ES.UTF-8"; KB_LAYOUT="es"; KB_VARIANT="" ;;
+  4) SYS_LOCALE="en_US.UTF-8"; KB_LAYOUT="us"; KB_VARIANT="" ;;
+  5) SYS_LOCALE=""; KB_LAYOUT=""; KB_VARIANT="" ;;
+  *) SYS_LOCALE="es_AR.UTF-8"; KB_LAYOUT="latam"; KB_VARIANT="" ;;
+esac
+
+if [ -n "$SYS_LOCALE" ]; then
+  echo "  -> Locale: $SYS_LOCALE | Keyboard: $KB_LAYOUT"
+fi
 echo ""
 
 # ═══════════════════════════════════════════════════════════════
@@ -800,6 +838,70 @@ elif [ -f "$HYPR_DIR/hyprland.conf" ]; then
   fi
 else
   echo "  ⚠ No hyprland.lua or hyprland.conf found in $HYPR_DIR"
+fi
+echo ""
+
+# ═══════════════════════════════════════════════════════════════
+# UDEV: permisos de la lightbar del DualShock 4
+# ═══════════════════════════════════════════════════════════════
+
+LEDS_RULE="$SCRIPT_DIR/scripts/99-playstation-leds.rules"
+LEDS_RULE_DST="/etc/udev/rules.d/99-playstation-leds.rules"
+if [ -f "$LEDS_RULE_DST" ]; then
+  echo "  ✓ udev rule already installed: $LEDS_RULE_DST"
+elif [ "$(id -u)" -eq 0 ] && [ -f "$LEDS_RULE" ]; then
+  install -m 0644 "$LEDS_RULE" "$LEDS_RULE_DST"
+  udevadm control --reload-rules 2>/dev/null || true
+  udevadm trigger --subsystem-match=leds --action=add 2>/dev/null || true
+  echo "  ✓ udev rule installed: $LEDS_RULE_DST"
+else
+  echo "  ℹ️  Para que el panel Bluetooth pueda cambiar el color de la lightbar:"
+  echo "     sudo install -m 0644 \"$LEDS_RULE\" /etc/udev/rules.d/"
+  echo "     sudo udevadm control --reload-rules && sudo udevadm trigger --subsystem-match=leds --action=add"
+fi
+echo ""
+
+# ═══════════════════════════════════════════════════════════════
+# LOCALE & KEYBOARD (apply)
+# ═══════════════════════════════════════════════════════════════
+
+if [ -n "${SYS_LOCALE:-}" ]; then
+  echo "==> $( [ "$LANG_SEL" = "es" ] && echo "Aplicando idioma del sistema..." || echo "Applying system locale..." )"
+  if command -v localectl &>/dev/null; then
+    sudo localectl set-locale "LANG=${SYS_LOCALE}" 2>/dev/null || true
+  fi
+  # Ensure locale is generated
+  if [ -f /etc/locale.gen ]; then
+    if ! grep -q "^${SYS_LOCALE}" /etc/locale.gen; then
+      sudo sed -i "s/^#\\(${SYS_LOCALE}.*\\)/\\1/" /etc/locale.gen 2>/dev/null || true
+    fi
+    sudo locale-gen 2>/dev/null || true
+  fi
+  # Fallback write
+  echo "LANG=${SYS_LOCALE}" | sudo tee /etc/locale.conf >/dev/null 2>&1 || true
+  echo "  ✓ Locale: ${SYS_LOCALE}"
+fi
+
+if [ -n "${KB_LAYOUT:-}" ]; then
+  echo "==> $( [ "$LANG_SEL" = "es" ] && echo "Aplicando teclado..." || echo "Applying keyboard layout..." )"
+  # System-wide (console + X11 default)
+  if command -v localectl &>/dev/null; then
+    sudo localectl set-x11-keymap "$KB_LAYOUT" 2>/dev/null || true
+    sudo localectl set-keymap "$KB_LAYOUT" 2>/dev/null || true
+  fi
+  # Hyprland config (conf)
+  if [ -f "$HYPR_DIR/hyprland.conf" ]; then
+    if grep -q "kb_layout" "$HYPR_DIR/hyprland.conf"; then
+      sed -i "s/^\\([[:space:]]*kb_layout[[:space:]]*=\\).*/\\1 ${KB_LAYOUT}/" "$HYPR_DIR/hyprland.conf" || true
+    fi
+  fi
+  # Hyprland lua config (if present)
+  if [ -f "$HYPR_DIR/hyprland.lua" ]; then
+    if grep -q "kb_layout" "$HYPR_DIR/hyprland.lua"; then
+      sed -i "s/kb_layout[[:space:]]*=[[:space:]]*\"[^\"]*\"/kb_layout = \"${KB_LAYOUT}\"/" "$HYPR_DIR/hyprland.lua" || true
+    fi
+  fi
+  echo "  ✓ Keyboard: ${KB_LAYOUT} (system + Hyprland)"
 fi
 echo ""
 

@@ -55,7 +55,7 @@ def move_to_workspace(addr, ws):
     """Mueve la ventana a su workspace."""
     try:
         subprocess.run(
-            ["hyprctl", "dispatch", "movetoworkspace", str(ws), f"address:{addr}"],
+            ["hyprctl", "dispatch", f'hl.dsp.window.move({{ workspace = {ws}, window = "address:{addr}" }})'],
             capture_output=True, timeout=2
         )
     except Exception:
@@ -66,13 +66,13 @@ def set_window_geometry(addr, x, y, w, h):
     try:
         # Mover primero
         subprocess.run(
-            ["hyprctl", "dispatch", "movewindowpixel", f"exact {x} {y}", f"address:{addr}"],
+            ["hyprctl", "dispatch", f'hl.dsp.window.move({{ window = "address:{addr}", x = {x}, y = {y}, relative = false }})'],
             capture_output=True, timeout=2
         )
         time.sleep(0.1)
         # Redimensionar
         subprocess.run(
-            ["hyprctl", "dispatch", "resizewindowpixel", f"exact {w} {h}", f"address:{addr}"],
+            ["hyprctl", "dispatch", f'hl.dsp.window.resize({{ window = "address:{addr}", x = {w}, y = {h}, relative = false }})'],
             capture_output=True, timeout=2
         )
     except Exception:
@@ -94,7 +94,7 @@ log(f"Workspaces: {sorted(by_ws.keys())}")
 total = 0
 for ws in sorted(by_ws.keys()):
     # Cambiar al workspace
-    subprocess.run(["hyprctl", "dispatch", "workspace", str(ws)], capture_output=True)
+    subprocess.run(["hyprctl", "dispatch", f"hl.dsp.focus({{ workspace = {ws} }})"], capture_output=True)
     time.sleep(0.4)
 
     for w in by_ws[ws]:
@@ -183,6 +183,6 @@ for ws in sorted(by_ws.keys()):
             continue
 
 # Volver al workspace 1
-subprocess.run(["hyprctl", "dispatch", "workspace", "1"], capture_output=True)
+subprocess.run(["hyprctl", "dispatch", "hl.dsp.focus({ workspace = 1 })"], capture_output=True)
 log(f"Restauradas {total}/{len(windows)} ventanas")
 PYEOF

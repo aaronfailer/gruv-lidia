@@ -1,3 +1,3 @@
 #!/bin/bash
 addr=$(hyprctl activewindow -j | jq -r '.address')
-hyprctl dispatch movetoworkspacesilent "99,address:$addr"
+hyprctl dispatch "hl.dsp.window.move({ workspace = 99, follow = false, window = \"address:$addr\" })"

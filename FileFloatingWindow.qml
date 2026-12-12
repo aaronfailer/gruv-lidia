@@ -11,7 +11,10 @@ FloatingWindow {
 
     visible: false
 
-    onVisibleChanged: { if (visible) filePanel.refreshRecent() }
+    onVisibleChanged: {
+        filePanel.devicePolling = visible
+        if (visible) filePanel.refreshRecent()
+    }
 
     implicitWidth: 480
     implicitHeight: 480

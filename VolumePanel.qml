@@ -52,7 +52,10 @@ Item {
                     const line = lines[i]
                     const isDefault = line.includes("*")
                     const idMatch = line.match(/(\d+)\./)
-                    const name = line.replace(/^[^\d]*\d+\.\s*/, "").replace(/\[.*\]/, "").trim()
+                    // Quita el prefijo del árbol y el sufijo "[vol: 0.60]",
+                    // pero conserva corchetes del nombre como "[CUH-ZCT2x]".
+                    const name = line.replace(/^[^\d]*\d+\.\s*/, "")
+                                     .replace(/\s*\[vol:[^\]]*\]\s*$/, "").trim()
                     if (idMatch && name) result.push({ id: idMatch[1], name: name, isDefault: isDefault })
                 }
                 panel.sinks = result
@@ -78,7 +81,10 @@ Item {
                     const line = lines[i]
                     const isDefault = line.includes("*")
                     const idMatch = line.match(/(\d+)\./)
-                    const name = line.replace(/^[^\d]*\d+\.\s*/, "").replace(/\[.*\]/, "").trim()
+                    // Quita el prefijo del árbol y el sufijo "[vol: 0.60]",
+                    // pero conserva corchetes del nombre como "[CUH-ZCT2x]".
+                    const name = line.replace(/^[^\d]*\d+\.\s*/, "")
+                                     .replace(/\s*\[vol:[^\]]*\]\s*$/, "").trim()
                     if (idMatch && name) result.push({ id: idMatch[1], name: name, isDefault: isDefault })
                 }
                 panel.sources = result
@@ -104,7 +110,10 @@ Item {
     Process {
         id: setDefaultSinkProcess
         property string sinkId: ""
-        command: ["wpctl", "set-default", sinkId]
+        // Además de cambiar el default, se lleva los streams que están
+        // sonando al sink elegido (ver scripts/set-default-sink.sh).
+        command: ["bash", Quickshell.env("HOME") + "/.config/quickshell/scripts/set-default-sink.sh",
+                  sinkId]
         onExited: sinksReader.running = true
     }
 

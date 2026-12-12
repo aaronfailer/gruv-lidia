@@ -10,9 +10,13 @@ Item {
     width: 30
     height: 30
 
+    // `lpstat -p | grep -c ' enabled '` solo dice que la COLA esta habilitada,
+    // no que la impresora este conectada: con la HP desenchufada CUPS la sigue
+    // mostrando como "idle/enabled" y el icono quedaba activo. El script
+    // compara la URI de `lpstat -v` con los dispositivos reales de `lpinfo -v`.
     Process {
         id: countReader
-        command: ["bash", "-c", "LC_ALL=C lpstat -p 2>/dev/null | grep -c ' enabled ' > /tmp/qs_printer_count.txt || echo 0 > /tmp/qs_printer_count.txt"]
+        command: ["/home/aaronfailer/.config/quickshell/scripts/printer-status.sh", "/tmp/qs_printer_count.txt"]
         running: true
         onExited: countFile.reload()
     }

@@ -5,10 +5,15 @@ import "."
 
 Item {
     id: item
-    property string clientAddress: ""
-    property string clientClass: ""
+    property var client: null
     property string clientIcon: ""
-    property bool isMinimized: false
+
+    readonly property string clientAddress: client && client.address
+        ? String(client.address).replace(/^0x/, "") : ""
+    readonly property string clientClass: client
+        ? (client.initialClass || client.class || "") : ""
+    readonly property bool isMinimized: TaskActions.isMinimized(client)
+    property bool _toggling: false
 
     signal taskChanged()
 
@@ -42,17 +47,23 @@ Item {
         id: hoverHandler
     }
 
+    // Evita un doble toggle mientras hyprctl/hyprland aun no actualizaron el
+    // estado de la ventana (window.tag es un toggle, no un "set").
+    Timer {
+        id: clickGuard
+        interval: 350
+        onTriggered: item._toggling = false
+    }
+
     MouseArea {
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
         onClicked: {
-            if (isMinimized) {
-                const ws = Hyprland.focusedWorkspace.id
-                Hyprland.dispatch("movetoworkspacesilent " + ws + ",address:0x" + clientAddress)
-            } else {
-                Hyprland.dispatch("movetoworkspacesilent 99,address:0x" + clientAddress)
-            }
-            taskChanged()
+            if (!item.client || item._toggling) return
+            item._toggling = true
+            clickGuard.start()
+            TaskActions.toggle(item.client)
+            item.taskChanged()
         }
     }
 }

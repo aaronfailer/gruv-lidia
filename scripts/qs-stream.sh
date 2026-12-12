@@ -74,10 +74,11 @@ import json, sys
 try:
     d = json.load(sys.stdin)
 except Exception:
-    sys.exit(0)
+    sys.exit(1)
 for p in (d.get("Peer") or {}).values():
     if p.get("Active"):
         sys.exit(0)
+sys.exit(1)
 ' && echo "yes" || echo "no"
 }
 

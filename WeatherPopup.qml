@@ -47,6 +47,7 @@ PanelWindow {
 
         WeatherSheet {
             id: sheet
+            abierto: popup.open
             y: popup.open ? 0 : sheetHeight
             Behavior on y {
                 NumberAnimation {

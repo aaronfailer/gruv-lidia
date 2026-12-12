@@ -12,6 +12,7 @@ QtObject {
     property color backgroundAlt: isDark ? (overrides.backgroundAlt || "#282828") : (overrides.backgroundAlt || "#ebdbb2")
     property color surface: isDark ? (overrides.surface || "#3c3836") : (overrides.surface || "#d5c4a1")
     property color surfaceHover: isDark ? (overrides.surfaceHover || "#504945") : (overrides.surfaceHover || "#bdae93")
+    property color surfaceHighlight: isDark ? (overrides.surfaceHighlight || "#504945") : (overrides.surfaceHighlight || "#bdae93")
 
     property color border: isDark ? (overrides.border || "#504945") : (overrides.border || "#32302f")
     property color borderFocus: isDark ? (overrides.borderFocus || "#b8bb26") : (overrides.borderFocus || "#32302f")
@@ -25,6 +26,7 @@ QtObject {
     property color textDisabled: isDark ? (overrides.textDisabled || "#665c54") : (overrides.textDisabled || "#928374")
 
     property color accent: isDark ? (overrides.accent || "#b8bb26") : (overrides.accent || "#79740e")
+    property color accentGreen: isDark ? (overrides.accentGreen || "#98971a") : (overrides.accentGreen || "#79740e")
     property color accentYellow: isDark ? (overrides.accentYellow || "#fabd2f") : (overrides.accentYellow || "#b57614")
     property color accentRed: isDark ? (overrides.accentRed || "#cc241d") : (overrides.accentRed || "#9d0006")
     property color accentRedBright: isDark ? (overrides.accentRedBright || "#fb4934") : (overrides.accentRedBright || "#cc241d")

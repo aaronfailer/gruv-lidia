@@ -7,8 +7,8 @@ if [ -f "$STATE_FILE" ]; then
     '.[] | select(.address == $a) | .address')
   if [ -n "$exists" ]; then
     cws=$(hyprctl monitors -j | jq -r '.[0].activeWorkspace.id')
-    hyprctl dispatch movetoworkspacesilent "$cws,address:$saved_addr"
-    hyprctl dispatch focuswindow "address:$saved_addr"
+    hyprctl dispatch "hl.dsp.window.move({ workspace = $cws, follow = false, window = \"address:$saved_addr\" })"
+    hyprctl dispatch "hl.dsp.focus({ window = \"address:$saved_addr\" })"
   fi
   rm -f "$STATE_FILE"
   exit 0
@@ -21,4 +21,4 @@ ws=$(echo "$active" | jq -r '.workspace.id // -1')
 [ -z "$addr" ] || [ "$ws" = "99" ] && exit 0
 
 echo "$addr" > "$STATE_FILE"
-hyprctl dispatch movetoworkspacesilent "99,address:$addr"
+hyprctl dispatch "hl.dsp.window.move({ workspace = 99, follow = false, window = \"address:$addr\" })"

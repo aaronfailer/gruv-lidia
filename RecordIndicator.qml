@@ -10,9 +10,21 @@ Item {
 
     property bool recording: false
 
+    // FileView vigila el lock directamente: antes un `test -f` por segundo
+    // lanzaba 3600 shells/hora. El timer lento es solo red de seguridad.
+    FileView {
+        id: lockFile
+        path: "/tmp/screen-recording.lock"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: root.recording = true
+        onLoadFailed: root.recording = false
+    }
+
     Timer {
         id: checkTimer
-        interval: 1000
+        interval: 10000
         running: true
         repeat: true
         onTriggered: checker.running = true

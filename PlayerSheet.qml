@@ -8,6 +8,13 @@ Item {
     id: sheet
     property MprisPlayer player: null
     property int playerIndex: -1
+    // La hoja se crea aunque el popup este cerrado: sin este gate el pactl
+    // correria cada 2 s desde el arranque.
+    property bool abierto: false
+    // Contador de pedidos: asignar `running` a mano romperia el binding de
+    // abierto y el pactl seguaria corriendo con el popup cerrado.
+    property int streamRequest: 0
+    property int streamDone: 0
 
     signal playerSelected(int index)
 
@@ -32,7 +39,7 @@ Item {
 
     Timer {
         interval: 500
-        running: player ? true : false
+        running: abierto && player !== null
         repeat: true
         onTriggered: {
             if (player && player.trackArtUrl !== lastArtUrl) {
@@ -62,7 +69,7 @@ Item {
 
     Timer {
         interval: 1000
-        running: player && player.playbackState === MprisPlaybackState.Playing
+        running: abierto && player !== null && player.playbackState === MprisPlaybackState.Playing
         repeat: true
         onTriggered: {
             if (player)
@@ -72,10 +79,15 @@ Item {
 
     Process {
         id: streamLister
-        running: true
+        running: abierto && streamRequest > streamDone
         command: ["bash", "-c", "pactl list sink-inputs > /tmp/qs_streams.txt"]
-        onExited: streamFile.reload()
+        onExited: {
+            streamDone = streamRequest
+            streamFile.reload()
+        }
     }
+
+    onAbiertoChanged: if (abierto) streamRequest++
 
     FileView {
         id: streamFile
@@ -112,21 +124,21 @@ Item {
         property int streamId: 0
         property string streamVol: "50"
         command: ["pactl", "set-sink-input-volume", String(streamId), streamVol + "%"]
-        onExited: { if (!sheet._dragging) streamLister.running = true }
+        onExited: { if (!sheet._dragging) streamRequest++ }
     }
 
     Process {
         id: streamMuteToggler
         property int streamId: 0
         command: ["pactl", "set-sink-input-mute", String(streamId), "toggle"]
-        onExited: { if (!sheet._dragging) streamLister.running = true }
+        onExited: { if (!sheet._dragging) streamRequest++ }
     }
 
     Timer {
         interval: 2000
-        running: true
+        running: abierto
         repeat: true
-        onTriggered: streamLister.running = true
+        onTriggered: streamRequest++
     }
 
     Canvas {

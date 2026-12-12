@@ -15,6 +15,13 @@ Item {
     property var printers: []
     property string defaultPrinter: ""
 
+    property bool maintStarting: false
+    readonly property bool maintBusy: maintProcess.running || maintStarting
+    property string maintTask: ""
+    property string maintStatus: ""
+    property bool maintError: false
+    property bool unclogChoiceVisible: false
+
     Process {
         id: listReader
         command: ["bash", "-c", "LC_ALL=C lpstat -p 2>/dev/null > /tmp/qs_printers.txt"]
@@ -53,6 +60,21 @@ Item {
             listReader.running = true
             defaultReader.running = true
         }
+    }
+
+    Process {
+        id: maintProcess
+        running: false
+        command: ["true"]
+        stdout: SplitParser {
+            onRead: function(line) { panel.handleMaintLine(line) }
+        }
+        stderr: StdioCollector {
+            id: maintErrorCollector
+            waitForEnd: true
+        }
+        onStarted: panel.maintStarting = false
+        onExited: (exitCode) => panel.finishMaintenance(exitCode)
     }
 
     Timer {
@@ -96,6 +118,69 @@ Item {
     function launchInstaller() {
         Quickshell.execDetached(["kitty", "--class", "printer-setup", "--title", "Instalador de impresora", "--hold", "-e", "bash", Quickshell.env("HOME") + "/.config/quickshell/scripts/printer-install.sh"])
         panel.requestClose()
+    }
+
+    function sendNotification(summary, body) {
+        Quickshell.execDetached(["notify-send", "-a", "Impresora", summary, body])
+    }
+
+    function handleMaintLine(line) {
+        const sep = line.indexOf("|")
+        if (sep < 0) return
+        const kind = line.substring(0, sep)
+        const text = line.substring(sep + 1)
+        if (kind === "STEP") {
+            panel.maintStatus = text
+            panel.maintError = false
+        } else if (kind === "WAIT") {
+            panel.maintStatus = text
+            panel.maintError = false
+            sendNotification("Impresora", text)
+        } else if (kind === "DONE") {
+            panel.maintStatus = text
+            panel.maintError = false
+        } else if (kind === "ERROR") {
+            panel.maintStatus = text
+            panel.maintError = true
+        }
+    }
+
+    function startMaintenance(task, mode) {
+        if (panel.maintBusy) return
+        const script = Quickshell.env("HOME") + "/.config/quickshell/scripts/printer-maintenance.py"
+        panel.maintTask = task
+        panel.maintError = false
+        panel.unclogChoiceVisible = false
+        panel.maintStarting = true
+        if (task === "align") {
+            panel.maintStatus = "Preparando alineación…"
+            maintProcess.command = ["python3", script, "align"]
+        } else {
+            panel.maintStatus = mode === "hard" ? "Destapado intenso en curso…" : "Destapado suave en curso…"
+            maintProcess.command = ["python3", script, "unclog", "--mode", mode]
+        }
+        sendNotification("Impresora", panel.maintStatus)
+        maintProcess.running = true
+    }
+
+    function finishMaintenance(exitCode) {
+        const task = panel.maintTask
+        panel.maintStarting = false
+        panel.maintTask = ""
+        if (exitCode === 0) {
+            if (panel.maintStatus === "") panel.maintStatus = "Tarea completada."
+            sendNotification(task === "align" ? "Alineación completada" : "Destapado completado", panel.maintStatus)
+        } else {
+            if (!panel.maintError) {
+                const err = maintErrorCollector.data.toString().trim()
+                if (err !== "") panel.maintStatus = err.split("\n").filter(function(l) { return l.trim() !== "" }).pop()
+                else if (panel.maintStatus === "") panel.maintStatus = "La tarea falló. Revisá el log."
+            }
+            panel.maintError = true
+            sendNotification(task === "align" ? "Alineación falló" : "Destapado falló", panel.maintStatus)
+        }
+        listReader.running = true
+        defaultReader.running = true
     }
 
     Flickable {
@@ -280,6 +365,193 @@ Item {
                         onClicked: panel.openScanner()
                     }
                 }
+            }
+
+            Row {
+                width: parent.width
+                spacing: 10
+
+                Rectangle {
+                    id: alignBtn
+                    width: (parent.width - parent.spacing) / 2
+                    height: 30
+                    radius: Theme.radius6
+                    opacity: panel.maintBusy ? 0.45 : 1
+                    color: alignHover.containsMouse && !panel.maintBusy ? Theme.surfaceHover : "transparent"
+                    border.color: Theme.border
+                    border.width: 1
+
+                    Row {
+                        anchors.centerIn: parent
+                        spacing: 6
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSize10
+                            color: Theme.textPrimary
+                            text: "\uF037"
+                        }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSize11
+                            color: Theme.textPrimary
+                            text: "Alinear"
+                        }
+                    }
+
+                    MouseArea {
+                        id: alignHover
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        enabled: !panel.maintBusy
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: panel.startMaintenance("align", "")
+                    }
+                }
+
+                Rectangle {
+                    id: unclogBtn
+                    width: (parent.width - parent.spacing) / 2
+                    height: 30
+                    radius: Theme.radius6
+                    opacity: panel.maintBusy ? 0.45 : 1
+                    color: unclogHover.containsMouse && !panel.maintBusy ? Theme.surfaceHover : "transparent"
+                    border.color: panel.unclogChoiceVisible ? Theme.accentYellow : Theme.border
+                    border.width: 1
+
+                    Row {
+                        anchors.centerIn: parent
+                        spacing: 6
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSize10
+                            color: panel.unclogChoiceVisible ? Theme.accentYellow : Theme.textPrimary
+                            text: "\uF043"
+                        }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSize11
+                            color: panel.unclogChoiceVisible ? Theme.accentYellow : Theme.textPrimary
+                            text: "Destapar"
+                        }
+                    }
+
+                    MouseArea {
+                        id: unclogHover
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        enabled: !panel.maintBusy
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: panel.unclogChoiceVisible = !panel.unclogChoiceVisible
+                    }
+                }
+            }
+
+            Row {
+                id: unclogChoice
+                width: parent.width
+                spacing: 8
+                visible: panel.unclogChoiceVisible && !panel.maintBusy
+
+                Rectangle {
+                    id: softBtn
+                    width: (parent.width - parent.spacing * 2 - 26) / 2
+                    height: 28
+                    radius: Theme.radius6
+                    color: softHover.containsMouse ? Theme.surfaceHover : "transparent"
+                    border.color: Theme.border
+                    border.width: 1
+
+                    Text {
+                        anchors.centerIn: parent
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSize10
+                        color: Theme.textPrimary
+                        text: "Suave"
+                    }
+
+                    MouseArea {
+                        id: softHover
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: panel.startMaintenance("unclog", "soft")
+                    }
+                }
+
+                Rectangle {
+                    id: hardBtn
+                    width: (parent.width - parent.spacing * 2 - 26) / 2
+                    height: 28
+                    radius: Theme.radius6
+                    color: hardHover.containsMouse ? Theme.surfaceHover : "transparent"
+                    border.color: Theme.accentRedBright
+                    border.width: 1
+
+                    Text {
+                        anchors.centerIn: parent
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSize10
+                        color: Theme.accentRedBright
+                        text: "Intenso"
+                    }
+
+                    MouseArea {
+                        id: hardHover
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: panel.startMaintenance("unclog", "hard")
+                    }
+                }
+
+                Rectangle {
+                    width: 26
+                    height: 28
+                    radius: Theme.radius6
+                    color: cancelHover.containsMouse ? Theme.surfaceHover : "transparent"
+                    border.color: Theme.border
+                    border.width: 1
+
+                    Text {
+                        anchors.centerIn: parent
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSize10
+                        color: Theme.textMuted
+                        text: "\u2715"
+                    }
+
+                    MouseArea {
+                        id: cancelHover
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: panel.unclogChoiceVisible = false
+                    }
+                }
+            }
+
+            Text {
+                visible: panel.unclogChoiceVisible && !panel.maintBusy
+                width: parent.width
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSize9
+                color: Theme.accentYellow
+                wrapMode: Text.WordWrap
+                text: "Suave: limpieza + cebado (niveles 1 y 2). Intenso: agrega wipe & spit y 2 purgas; usa bastante tinta."
+            }
+
+            Text {
+                visible: panel.maintStatus !== ""
+                width: parent.width
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSize9
+                color: panel.maintError ? Theme.accentRedBright : (panel.maintBusy ? Theme.accentYellow : Theme.textSecondary)
+                wrapMode: Text.WordWrap
+                text: (panel.maintBusy ? "\uF017 " : (panel.maintError ? "\uF00D " : "\uF00C ")) + panel.maintStatus
             }
 
             Rectangle {

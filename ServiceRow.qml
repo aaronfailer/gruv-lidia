@@ -146,7 +146,7 @@ Item {
     // Barra proporcional al maximo de la lista: da una lectura instantanea de
     // quien domina el recurso sin tener que comparar numeros.
     Rectangle {
-        visible: ServiceStore.sortKey !== "none" && row.u !== null
+        visible: row.u !== null
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 3
         anchors.left: bar.right

@@ -45,6 +45,7 @@ PopupWindow {
 
         PlayerSheet {
             id: sheet
+            abierto: popup.open
             player: currentPlayer
             playerIndex: currentPlayerIndex
             onPlayerSelected: popup.playerSelected(index)

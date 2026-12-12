@@ -1,6 +1,12 @@
 singleton Theme 1.0 Theme.qml
+singleton PopupStore 1.0 PopupStore.qml
 singleton ServiceStore 1.0 ServiceStore.qml
 singleton StreamStore 1.0 StreamStore.qml
+singleton BluetoothUtil 1.0 BluetoothUtil.qml
+singleton GamepadStore 1.0 GamepadStore.qml
+singleton KeyboardStore 1.0 KeyboardStore.qml
+singleton KeyboardSymbols 1.0 KeyboardSymbols.qml
+singleton TaskActions 1.0 TaskActions.qml
 BluetoothPanel 1.0 BluetoothPanel.qml
 BluetoothSheet 1.0 BluetoothSheet.qml
 BluetoothWidget 1.0 BluetoothWidget.qml
@@ -47,6 +53,8 @@ TaskWidget 1.0 TaskWidget.qml
 TopBar 1.0 TopBar.qml
 TopBarSheet 1.0 TopBarSheet.qml
 TrayPanel 1.0 TrayPanel.qml
+TrayIcons 1.0 TrayIcons.qml
+TrayMenu 1.0 TrayMenu.qml
 TraySheet 1.0 TraySheet.qml
 TrayWidget 1.0 TrayWidget.qml
 VolumePanel 1.0 VolumePanel.qml
@@ -64,6 +72,10 @@ FileWidget 1.0 FileWidget.qml
 InternetPanel 1.0 InternetPanel.qml
 InternetSheet 1.0 InternetSheet.qml
 InternetWidget 1.0 InternetWidget.qml
+KeyboardKey 1.0 KeyboardKey.qml
+KeyboardPanel 1.0 KeyboardPanel.qml
+KeyboardSheet 1.0 KeyboardSheet.qml
+KeyboardWidget 1.0 KeyboardWidget.qml
 FileFloatingWindow 1.0 FileFloatingWindow.qml
 ColorEditorPanel 1.0 ColorEditorPanel.qml
 ColorEditorSheet 1.0 ColorEditorSheet.qml
@@ -78,3 +90,4 @@ ServiceWidget 1.0 ServiceWidget.qml
 StreamPanel 1.0 StreamPanel.qml
 StreamSheet 1.0 StreamSheet.qml
 StreamWidget 1.0 StreamWidget.qml
+ShellSwitchWidget 1.0 ShellSwitchWidget.qml

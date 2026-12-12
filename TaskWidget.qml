@@ -16,6 +16,14 @@ Item {
         taskFetcher.running = true
     }
 
+    // hyprctl responde antes de que Hyprland termine de mover la ventana a la
+    // special workspace; un segundo refresh corto evita que el icono quede
+    // con el estado viejo hasta el timer de 2 s.
+    function refreshAfterAction() {
+        refresh()
+        actionRefresh.restart()
+    }
+
     function resolveIcon(cls) {
         if (!cls) return ""
         var entry = DesktopEntries.heuristicLookup(cls)
@@ -55,8 +63,15 @@ Item {
         for (let i = 0; i < parsed.length; i++) {
             const c = parsed[i]
             if (!c || !c.mapped) continue
+            // Las ventanas minimizadas viven en special:minimized, que en
+            // hyprctl clients no trae workspace.id. Por eso hay que incluirlas
+            // por tag/nombre antes de comparar el workspace enfocado.
+            if (TaskActions.isMinimized(c)) {
+                result.push(c)
+                continue
+            }
             const cWid = c.workspace ? c.workspace.id : null
-            if (cWid !== null && (wid === null || cWid === wid || cWid === 99)) {
+            if (cWid !== null && (wid === null || cWid === wid)) {
                 result.push(c)
             }
         }
@@ -69,6 +84,20 @@ Item {
         target: Hyprland
         function onActiveToplevelChanged() { refresh() }
         function onFocusedWorkspaceChanged() { refresh() }
+        // Antes un pipeline bash→socat escribia /tmp/qs_hypr_events.tmp y un
+        // FileView lo leia. Al recargar Quickshell el bash quedaba huerfano y
+        // se acumulaban decenas de socat. El evento crudo de Quickshell evita
+        // subprocesses y no deja nada colgado.
+        function onRawEvent(event) {
+            switch (event.name) {
+                case "window":
+                case "movewindow":
+                case "workspace":
+                case "focusedmon":
+                    refresh()
+                    break
+            }
+        }
     }
 
     Timer {
@@ -79,22 +108,10 @@ Item {
         onTriggered: refresh()
     }
 
-    Process {
-        id: eventMonitor
-        command: ["bash", "-c", "FP=$(find /run -path '*/hypr/*/.socket2.sock' -type s 2>/dev/null | head -1) && [ -n \"$FP\" ] && socat -U UNIX-CONNECT:\"$FP\" - 2>/dev/null | while read line; do case $line in window*|focusedmon*) echo \"$line\" > /tmp/qs_hypr_events.tmp;; esac; done"]
-        running: true
-        onExited: monitorRestart.running = true
-    }
-
     Timer {
-        id: monitorRestart
-        interval: 1000
-        onTriggered: eventMonitor.running = true
-    }
-
-    FileView {
-        path: "/tmp/qs_hypr_events.tmp"
-        onTextChanged: refresh()
+        id: actionRefresh
+        interval: 150
+        onTriggered: root.refresh()
     }
 
     Process {
@@ -145,11 +162,9 @@ Item {
 
             delegate: TaskItem {
                 required property var modelData
-                clientAddress: modelData.address.replace(/^0x/, "")
-                clientClass: modelData.initialClass || modelData.class || ""
+                client: modelData
                 clientIcon: root.resolveIcon(modelData.initialClass || modelData.class || "")
-                isMinimized: modelData.workspace ? modelData.workspace.id === 99 : false
-                onTaskChanged: root.refresh()
+                onTaskChanged: root.refreshAfterAction()
             }
         }
 

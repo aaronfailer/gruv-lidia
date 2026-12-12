@@ -91,10 +91,13 @@ Item {
         property string trackName: ""
         property string trackIcon: ""
         property string trackExec: ""
+        // Los valores van como argumentos ($1..$3): así un nombre con '
+        // (p. ej. "Tom Clancy's ...") no rompe el historial.
         command: ["bash", "-c",
-            "echo '" + trackName + "|" + trackIcon + "|" + trackExec + "' >> " + Quickshell.env("HOME") + "/.config/quickshell/app_history.log"
-            + " && tail -200 " + Quickshell.env("HOME") + "/.config/quickshell/app_history.log > /tmp/qs_history_tmp"
-            + " && mv /tmp/qs_history_tmp " + Quickshell.env("HOME") + "/.config/quickshell/app_history.log"
+            "printf '%s|%s|%s\\n' \"$1\" \"$2\" \"$3\" >> \"" + Quickshell.env("HOME") + "/.config/quickshell/app_history.log\""
+            + " && tail -200 \"" + Quickshell.env("HOME") + "/.config/quickshell/app_history.log\" > /tmp/qs_history_tmp"
+            + " && mv /tmp/qs_history_tmp \"" + Quickshell.env("HOME") + "/.config/quickshell/app_history.log\"",
+            "qs-track", trackName, trackIcon, trackExec
         ]
     }
 

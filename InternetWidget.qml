@@ -16,7 +16,7 @@ Item {
         id: stateReader
         command: ["bash", "-c", "nmcli -t -f STATE general status > /tmp/qs_inet_state.txt 2>/dev/null; nmcli -t -f TYPE,DEVICE connection show --active 2>/dev/null | grep -E '802-11-wireless|802-3-ethernet' | head -1 > /tmp/qs_inet_type.txt"]
         running: true
-        onExited: stateFile.reload()
+        onExited: { stateFile.reload(); typeFile.reload() }
     }
 
     FileView {

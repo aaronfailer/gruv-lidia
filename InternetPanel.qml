@@ -177,8 +177,9 @@ Item {
                 const curRx = parseFloat(parts[0])
                 const curTx = parseFloat(parts[1])
                 if (panel.prevRx > 0 && panel.prevTx > 0) {
-                    const deltaRx = (curRx - panel.prevRx) * 2  // *2 because 500ms interval = 0.5s -> 1s rate
-                    const deltaTx = (curTx - panel.prevTx) * 2
+                    // netTimer dispara cada 1000 ms: el delta ya es la tasa por segundo.
+                    const deltaRx = curRx - panel.prevRx
+                    const deltaTx = curTx - panel.prevTx
                     if (deltaRx >= 0) {
                         panel.speedRxStr = panel.formatSpeed(deltaRx)
                         panel.monthRx += deltaRx

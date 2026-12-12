@@ -21,7 +21,7 @@ def get_active_workspace():
 
 def rescue(addr):
     subprocess.run(
-        ['hyprctl', 'dispatch', 'movetoworkspacesilent', str(MINIMIZE_WS), f'address:{addr}'],
+        ['hyprctl', 'dispatch', f'hl.dsp.window.move({{ workspace = {MINIMIZE_WS}, follow = false, window = "address:{addr}" }})'],
         capture_output=True, text=True, timeout=3
     )
 

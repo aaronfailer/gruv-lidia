@@ -10,7 +10,7 @@ if [ -f "$LOCKFILE" ]; then
 else
     FILE="$OUTDIR/recording-$(date +%Y%m%d-%H%M%S).mp4"
     GEOM=$(slurp)
-    wf-recorder -g "$GEOM" -f "$FILE" -c libx264 -p yuv420p -r 60 &
+    wf-recorder -g "$GEOM" -f "$FILE" -c libx264 -x yuv420p -r 60 &
     echo $! > "$LOCKFILE"
     notify-send "⏺ Grabando..." "SUPER+R para detener | Click en el indicador rojo"
 fi

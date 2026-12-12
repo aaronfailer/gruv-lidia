@@ -63,6 +63,7 @@ PanelWindow {
         NotificationSheet {
             id: sheet
             anchors.fill: parent
+            abierto: root.open
             deploy: root.open ? 1 : 0
 
             Behavior on deploy {

@@ -150,16 +150,11 @@ Item {
     }
 
     function pickSort(k) {
-        if (!ServiceStore.sortAvailable(k)) {
-            // DISCO y RED no tienen dato. No se ordena por algo inexistente:
-            // se explica por que falta.
-            ServiceStore.sortKey = "none"
-            panel.showBlock = k
-            panel.rebuild()
-            return
-        }
-        panel.showBlock = ""
-        ServiceStore.sortKey = (ServiceStore.sortKey === k) ? "none" : k
+        const turningOff = ServiceStore.sortKey === k
+        ServiceStore.sortKey = turningOff ? "none" : k
+        // DISCO y RED se pueden ordenar, pero conviene decir de donde sale el
+        // dato cuando alguien toca esos chips.
+        panel.showBlock = (!turningOff && (k === "disk" || k === "net")) ? k : ""
         panel.resortIn = 0
         panel.rebuild()
     }
@@ -214,8 +209,8 @@ Item {
         }
 
         // Chips de recurso. El click ordena por ese recurso; click de nuevo
-        // en el mismo lo desactiva. DISCO y RED no se pueden medir aca y en vez
-        // de inventar un numero avisan por que.
+        // en el mismo lo desactiva. Los cinco se miden; al tocar DISCO o RED
+        // ademas se explica de donde sale ese numero.
         Row {
             width: parent.width
             spacing: 5
@@ -269,6 +264,22 @@ Item {
             maximumLineCount: 4
             elide: Text.ElideRight
             text: ServiceStore.blockUnavailable(panel.showBlock)
+        }
+
+        // Cadencia de cada fuente. Sin esto, GPU y red parecen congelados al
+        // lado de RAM/CPU, que cambian cada segundo.
+        Text {
+            width: parent.width
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSize9
+            color: Theme.textMuted
+            elide: Text.ElideRight
+            text: {
+                ServiceStore.tick
+                return "muestras: RAM/CPU/disco " + ServiceStore.ageOf(ServiceStore.lastSample)
+                     + "   GPU " + ServiceStore.ageOf(ServiceStore.lastGpuSample)
+                     + "   red " + ServiceStore.ageOf(ServiceStore.lastNetSample)
+            }
         }
 
         Rectangle {
@@ -355,7 +366,7 @@ Item {
                 selected: modelData.type === "unit" && modelData.unit.key === ServiceStore.selected
                 barFrac: {
                     ServiceStore.tick
-                    if (modelData.type !== "unit" || panel.sortKey === "none") return 0
+                    if (modelData.type !== "unit") return 0
                     const v = ServiceStore.sortValue(modelData.unit)
                     return v <= 0 ? 0 : v / panel.sortMax
                 }
@@ -441,7 +452,7 @@ Item {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.margins: 8
-        height: panel.selectedUnit !== null ? (ServiceStore.actionVisible ? 210 : 180) : 0
+        height: panel.selectedUnit !== null ? (ServiceStore.actionVisible ? 250 : 218) : 0
         visible: panel.selectedUnit !== null
         radius: Theme.radius8
         color: Theme.backgroundAlt
@@ -451,6 +462,12 @@ Item {
 
         readonly property var u: panel.selectedUnit
         readonly property int risk: u !== null ? ServiceStore.riskOf(u) : 2
+        // La tendencia sigue al chip activo; sin chip se muestra CPU, que es
+        // la unica fuente ademas de RAM que se actualiza cada segundo.
+        readonly property string sparkMetric: ServiceStore.sortKey === "none" ? "cpu" : ServiceStore.sortKey
+        readonly property real sparkScale: ServiceStore.sortKey === "none" ? 100 : panel.sortMax
+        readonly property string sparkCadence: detail.sparkMetric === "gpu" ? "3s"
+                                             : (detail.sparkMetric === "net" ? "5s" : "1s")
 
         Column {
             anchors.fill: parent
@@ -523,6 +540,53 @@ Item {
             Text {
                 width: parent.width
                 font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSize9
+                color: Theme.textDim
+                text: detail.u !== null
+                      ? "tendencia " + panel.chipLabel(detail.sparkMetric)
+                        + " (" + ServiceStore.sparkMax + " muestras, 1 cada "
+                        + detail.sparkCadence + ")"
+                      : ""
+            }
+
+            Row {
+                width: parent.width
+                height: 22
+                spacing: 2
+                visible: detail.u !== null
+
+                Repeater {
+                    model: ServiceStore.sparkMax
+                    delegate: Rectangle {
+                        width: 4
+                        height: 22
+                        color: "transparent"
+                        radius: 1
+
+                        Rectangle {
+                            anchors.bottom: parent.bottom
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            radius: 1
+                            color: Theme.accentBlueBright
+                            opacity: 0.8
+                            height: {
+                                ServiceStore.tick
+                                return Math.max(1, parent.height
+                                    * ServiceStore.sparkFrac(
+                                        detail.u ? detail.u.key : "",
+                                        detail.sparkMetric,
+                                        detail.sparkScale,
+                                        index))
+                            }
+                        }
+                    }
+                }
+            }
+
+            Text {
+                width: parent.width
+                font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSize10
                 color: Theme.textDim
                 text: detail.u !== null
@@ -568,8 +632,10 @@ Item {
                         font.pixelSize: Theme.fontSize10
                         color: !actBtn.ready ? Theme.textDisabled
                              : (panel.confirming ? Theme.textPrimary : Theme.textSecondary)
+                        // El sufijo avisa de que aparecera el dialogo de polkit.
                         text: actBtn.ready
-                              ? (panel.confirming ? "confirmar?" : "detener")
+                              ? (panel.confirming ? "confirmar?"
+                                 : ("detener" + (detail.u.scope === "system" ? " (root)" : "")))
                               : ServiceStore.blockReason(detail.u)
                     }
 
@@ -650,7 +716,7 @@ Item {
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
-                            ServiceStore.startUnit(ServiceStore.actionUnit)
+                            ServiceStore.startUnit(ServiceStore.actionKey)
                             ServiceStore.actionVisible = false
                         }
                     }

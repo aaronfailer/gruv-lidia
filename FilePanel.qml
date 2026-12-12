@@ -99,6 +99,9 @@ Item {
     property int currentTabIndex: 0
     property bool tabSwitchInProgress: false
     property bool prefPanelVisible: false
+    // El poll de dispositivos (10s) solo corre con la ventana abierta:
+    // lo activa FileFloatingWindow al hacerse visible.
+    property bool devicePolling: false
     property string pref_viewMode: "list"
     property string pref_sortMode: "nombre"
     property bool pref_showHiddenOnStart: false
@@ -1454,7 +1457,7 @@ Item {
         id: deviceRefreshTimer
         interval: 10000
         repeat: true
-        running: true
+        running: root.devicePolling
         onTriggered: {
             var scr = Quickshell.env("HOME") + "/.config/quickshell/scripts/file-browse.py"
             deviceLister.command = [scr, "list_devices"]

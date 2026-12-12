@@ -4,7 +4,11 @@ import "."
 
 PanelWindow {
     id: panel
-    focusable: true
+    // Sin foco de teclado a proposito: hacer clic en la barra o en el icono del
+    // teclado no debe sacarle el foco al campo de texto de la ventana de atras
+    // (wtype escribe en la superficie que tiene el foco de teclado). Los clics
+    // del mouse siguen funcionando normalmente.
+    focusable: false
     anchors {
         top: true
         left: true
@@ -28,13 +32,22 @@ PanelWindow {
     property alias updateOpen: updateWidget.updateOpen
     property alias serviceOpen: serviceWidget.serviceOpen
     property alias streamOpen: streamWidget.streamOpen
+    property alias keyboardOpen: keyboardWidget.keyboardOpen
     onFileOpenChanged: { if (fileOpen) closeOtherPopups([]) }
     implicitWidth: barWidth
     property int borderTopInset: 0
     property int borderBottomInset: 0
-    property var _skipRegions: []
-    property var _closingSkip: null
+
+    // El hueco del borde ya no se calcula aca: cada PopupShell publica su
+    // geometria real (incluida la animacion) y PopupStore la concentra.
+    // Aca solo hace falta un tick para repintar el Canvas cuando cambia.
     property int _repaintTick: 0
+
+    Component.onCompleted: PopupStore.barEdge = panel.barWidth
+    Connections {
+        target: PopupStore
+        function onGapsChanged() { panel._repaintTick++ }
+    }
 
     function closeOtherPopups(dontClose) {
         var map = [
@@ -63,64 +76,6 @@ PanelWindow {
         }
     }
 
-    function _captureClosing(popup, anchor) {
-        var pt = anchor.mapToItem(barCol, 0, 0)
-        var ah = anchor.height
-        var ph = popup.implicitHeight
-        var offset = popup.reposTopOffset || 0
-        _closingSkip = { start: Math.max(0, pt.y + ah / 2 - ph / 2 + 15 + offset), end: pt.y + ah / 2 + ph / 2 - 15 + offset }
-        _computeSkip()
-    }
-
-    function _computeSkip() {
-        var items = [
-            { open: clock.calendarOpen, anchor: calendarAnchor, popup: calendarPopup },
-            { open: trayWidget.trayOpen, anchor: trayAnchor, popup: trayPopup },
-            { open: taskWidget.overflowOpen, anchor: taskAnchor, popup: taskPopup },
-            { open: volumeWidget.volumeOpen, anchor: volumeAnchor, popup: volumePopup },
-            { open: latencyWidget.latencyOpen, anchor: latencyAnchor, popup: latencyPopup },
-            { open: wallpaperWidget.wallpaperOpen, anchor: wallpaperAnchor, popup: wallpaperPopup },
-            { open: menuWidget.menuOpen, anchor: menuAnchor, popup: menuPopup },
-            { open: powerWidget.powerOpen, anchor: powerAnchor, popup: powerPopup },
-            { open: bluetoothWidget.bluetoothOpen, anchor: bluetoothAnchor, popup: bluetoothPopup },
-            { open: internetWidget.internetOpen, anchor: internetAnchor, popup: internetPopup },
-            { open: printerWidget.printerOpen, anchor: printerAnchor, popup: printerPopup },
-            { open: colorEditorWidget.colorEditorOpen, anchor: colorEditorAnchor, popup: colorEditorPopup },
-            { open: updateWidget.updateOpen, anchor: updateAnchor, popup: updatePopup },
-            { open: serviceWidget.serviceOpen, anchor: serviceAnchor, popup: servicePopup },
-            { open: streamWidget.streamOpen, anchor: streamAnchor, popup: streamPopup }
-        ]
-        var regions = []
-        for (var i = 0; i < items.length; i++) {
-            var item = items[i]
-            if (item.open && item.anchor && item.popup) {
-                var pt = item.anchor.mapToItem(barCol, 0, 0)
-                var ah = item.anchor.height
-                var ph = item.popup.implicitHeight
-                var offset = item.popup.reposTopOffset || 0
-                regions.push({ start: Math.max(0, pt.y + ah / 2 - ph / 2 + 15 + offset), end: pt.y + ah / 2 + ph / 2 - 15 + offset })
-            }
-        }
-        if (_closingSkip) regions.push(_closingSkip)
-        _skipRegions = regions
-        _repaintTick++
-    }
-
-    onCalendarOpenChanged: { if (clock.calendarOpen) _computeSkip(); else _captureClosing(calendarPopup, calendarAnchor) }
-    onTrayOpenChanged: { if (trayWidget.trayOpen) _computeSkip(); else _captureClosing(trayPopup, trayAnchor) }
-    onTaskOpenChanged: { if (taskWidget.overflowOpen) _computeSkip(); else _captureClosing(taskPopup, taskAnchor) }
-    onVolumeOpenChanged: { if (volumeWidget.volumeOpen) _computeSkip(); else _captureClosing(volumePopup, volumeAnchor) }
-    onLatencyOpenChanged: { if (latencyWidget.latencyOpen) _computeSkip(); else _captureClosing(latencyPopup, latencyAnchor) }
-    onWallpaperOpenChanged: { if (wallpaperWidget.wallpaperOpen) _computeSkip(); else _captureClosing(wallpaperPopup, wallpaperAnchor) }
-    onMenuOpenChanged: { if (menuWidget.menuOpen) _computeSkip(); else _captureClosing(menuPopup, menuAnchor) }
-    onPowerOpenChanged: { if (powerWidget.powerOpen) _computeSkip(); else _captureClosing(powerPopup, powerAnchor) }
-    onBluetoothOpenChanged: { if (bluetoothWidget.bluetoothOpen) _computeSkip(); else _captureClosing(bluetoothPopup, bluetoothAnchor) }
-    onInternetOpenChanged: { if (internetWidget.internetOpen) _computeSkip(); else _captureClosing(internetPopup, internetAnchor) }
-    onPrinterOpenChanged: { if (printerWidget.printerOpen) _computeSkip(); else _captureClosing(printerPopup, printerAnchor) }
-    onColorEditorOpenChanged: { if (colorEditorWidget.colorEditorOpen) _computeSkip(); else _captureClosing(colorEditorPopup, colorEditorAnchor) }
-    onUpdateOpenChanged: { if (updateWidget.updateOpen) _computeSkip(); else _captureClosing(updatePopup, updateAnchor) }
-    onServiceOpenChanged: { if (serviceWidget.serviceOpen) _computeSkip(); else _captureClosing(servicePopup, serviceAnchor) }
-    onStreamOpenChanged: { if (streamWidget.streamOpen) _computeSkip(); else _captureClosing(streamPopup, streamAnchor) }
 
     Rectangle {
         anchors.fill: parent
@@ -137,16 +92,17 @@ PanelWindow {
             var ctx = getContext("2d")
             var w = width - 1
             var h = height
+            var regions = PopupStore.gaps || []
 
             ctx.strokeStyle = Theme.border
             ctx.lineWidth = 2
             ctx.beginPath()
 
-            if (_skipRegions.length === 0) {
+            if (regions.length === 0) {
                 ctx.moveTo(w, borderTopInset)
                 ctx.lineTo(w, h - borderBottomInset)
             } else {
-                var sorted = _skipRegions.slice().sort(function(a, b) { return a.start - b.start })
+                var sorted = regions.slice().sort(function(a, b) { return a.start - b.start })
                 var cursor = borderTopInset
                 for (var s = 0; s < sorted.length; s++) {
                     var reg = sorted[s]
@@ -163,150 +119,15 @@ PanelWindow {
             }
             ctx.stroke()
 
+            // PopupStore ya entrega los rangos fusionados y ordenados.
             ctx.fillStyle = Theme.background
-            for (var r = 0; r < _skipRegions.length; r++) {
-                var sr = _skipRegions[r]
+            for (var r = 0; r < regions.length; r++) {
+                var sr = regions[r]
                 ctx.fillRect(w - 1, sr.start - 1, 2, sr.end - sr.start + 2)
             }
         }
     }
 
-    PopupGeometryConnections {
-        popup: calendarPopup
-        enabled: clock.calendarOpen
-        onPopupHeightChanged: _computeSkip()
-    }
-    PopupGeometryConnections {
-        popup: trayPopup
-        enabled: trayWidget.trayOpen
-        onPopupHeightChanged: _computeSkip()
-    }
-    PopupGeometryConnections {
-        popup: taskPopup
-        enabled: taskWidget.overflowOpen
-        onPopupHeightChanged: _computeSkip()
-    }
-    PopupGeometryConnections {
-        popup: volumePopup
-        enabled: volumeWidget.volumeOpen
-        onPopupHeightChanged: _computeSkip()
-    }
-    PopupGeometryConnections {
-        popup: latencyPopup
-        enabled: latencyWidget.latencyOpen
-        onPopupHeightChanged: _computeSkip()
-    }
-    PopupGeometryConnections {
-        popup: wallpaperPopup
-        enabled: wallpaperWidget.wallpaperOpen
-        onPopupHeightChanged: _computeSkip()
-    }
-    PopupGeometryConnections {
-        popup: menuPopup
-        enabled: menuWidget.menuOpen
-        onPopupHeightChanged: _computeSkip()
-    }
-    PopupGeometryConnections {
-        popup: powerPopup
-        enabled: powerWidget.powerOpen
-        onPopupHeightChanged: _computeSkip()
-    }
-    PopupGeometryConnections {
-        popup: bluetoothPopup
-        enabled: bluetoothWidget.bluetoothOpen
-        onPopupHeightChanged: _computeSkip()
-    }
-    PopupGeometryConnections {
-        popup: internetPopup
-        enabled: internetWidget.internetOpen
-        onPopupHeightChanged: _computeSkip()
-    }
-    PopupGeometryConnections {
-        popup: printerPopup
-        enabled: printerWidget.printerOpen
-        onPopupHeightChanged: _computeSkip()
-    }
-    PopupGeometryConnections {
-        popup: colorEditorPopup
-        enabled: colorEditorWidget.colorEditorOpen
-        onPopupHeightChanged: _computeSkip()
-    }
-    PopupGeometryConnections {
-        popup: updatePopup
-        enabled: updateWidget.updateOpen
-        onPopupHeightChanged: _computeSkip()
-    }
-    PopupGeometryConnections {
-        popup: servicePopup
-        enabled: serviceWidget.serviceOpen
-        onPopupHeightChanged: _computeSkip()
-    }
-    PopupGeometryConnections {
-        popup: streamPopup
-        enabled: streamWidget.streamOpen
-        onPopupHeightChanged: _computeSkip()
-    }
-
-    Connections {
-        target: calendarPopup
-        function on_WindowVisibleChanged() { if (!calendarPopup._windowVisible && _closingSkip) { _closingSkip = null; _computeSkip() } }
-    }
-    Connections {
-        target: trayPopup
-        function on_WindowVisibleChanged() { if (!trayPopup._windowVisible && _closingSkip) { _closingSkip = null; _computeSkip() } }
-    }
-    Connections {
-        target: taskPopup
-        function on_WindowVisibleChanged() { if (!taskPopup._windowVisible && _closingSkip) { _closingSkip = null; _computeSkip() } }
-    }
-    Connections {
-        target: volumePopup
-        function on_WindowVisibleChanged() { if (!volumePopup._windowVisible && _closingSkip) { _closingSkip = null; _computeSkip() } }
-    }
-    Connections {
-        target: latencyPopup
-        function on_WindowVisibleChanged() { if (!latencyPopup._windowVisible && _closingSkip) { _closingSkip = null; _computeSkip() } }
-    }
-    Connections {
-        target: wallpaperPopup
-        function on_WindowVisibleChanged() { if (!wallpaperPopup._windowVisible && _closingSkip) { _closingSkip = null; _computeSkip() } }
-    }
-    Connections {
-        target: menuPopup
-        function on_WindowVisibleChanged() { if (!menuPopup._windowVisible && _closingSkip) { _closingSkip = null; _computeSkip() } }
-    }
-    Connections {
-        target: powerPopup
-        function on_WindowVisibleChanged() { if (!powerPopup._windowVisible && _closingSkip) { _closingSkip = null; _computeSkip() } }
-    }
-    Connections {
-        target: bluetoothPopup
-        function on_WindowVisibleChanged() { if (!bluetoothPopup._windowVisible && _closingSkip) { _closingSkip = null; _computeSkip() } }
-    }
-    Connections {
-        target: internetPopup
-        function on_WindowVisibleChanged() { if (!internetPopup._windowVisible && _closingSkip) { _closingSkip = null; _computeSkip() } }
-    }
-    Connections {
-        target: printerPopup
-        function on_WindowVisibleChanged() { if (!printerPopup._windowVisible && _closingSkip) { _closingSkip = null; _computeSkip() } }
-    }
-    Connections {
-        target: colorEditorPopup
-        function on_WindowVisibleChanged() { if (!colorEditorPopup._windowVisible && _closingSkip) { _closingSkip = null; _computeSkip() } }
-    }
-    Connections {
-        target: updatePopup
-        function on_WindowVisibleChanged() { if (!updatePopup._windowVisible && _closingSkip) { _closingSkip = null; _computeSkip() } }
-    }
-    Connections {
-        target: servicePopup
-        function on_WindowVisibleChanged() { if (!servicePopup._windowVisible && _closingSkip) { _closingSkip = null; _computeSkip() } }
-    }
-    Connections {
-        target: streamPopup
-        function on_WindowVisibleChanged() { if (!streamPopup._windowVisible && _closingSkip) { _closingSkip = null; _computeSkip() } }
-    }
 
     Item {
         id: barCol
@@ -320,6 +141,30 @@ PanelWindow {
             anchors.top: barCol.top
             anchors.topMargin: 8
             anchors.horizontalCenter: barCol.horizontalCenter
+        }
+
+        // Iconos de aplicaciones en segundo plano (SNI), justo debajo del
+        // widget de procesos. El listado completo sigue en TraySheet para las
+        // apps sin SNI. Al estar dentro de la cadena del grupo superior, el
+        // contorno toolGroupBg los incluye y no hace falta un chip propio.
+        TrayIcons {
+            id: trayIcons
+            anchors.top: taskWidget.bottom
+            anchors.topMargin: trayIcons.count > 0 ? iconSpacing : 0
+            anchors.horizontalCenter: barCol.horizontalCenter
+            // El grupo superior no debe llegar al grupo de abajo (volumeWidget
+            // es su primera pieza, anclada desde el fondo). Medimos el hueco
+            // libre restando las alturas fijas del resto del grupo y sus
+            // espaciados; asi el count baja en vez de solapar si falta sitio.
+            availableHeight: Math.max(0, (volumeWidget.y || 0) - taskWidget.y
+                                      - taskWidget.height
+                                      - latencyWidget.height
+                                      - serviceWidget.height
+                                      - streamWidget.height
+                                      - keyboardWidget.height
+                                      - trayWidget.height
+                                      - recordIndicator.height
+                                      - iconSpacing * 7)
         }
 
         RecordIndicator {
@@ -338,7 +183,7 @@ PanelWindow {
         // se mueve de y=8, asi que taskAnchor y taskPopup quedan intactos.
         LatencyWidget {
             id: latencyWidget
-            anchors.top: taskWidget.bottom
+            anchors.top: trayIcons.bottom
             anchors.topMargin: iconSpacing
             anchors.horizontalCenter: barCol.horizontalCenter
         }
@@ -361,12 +206,22 @@ PanelWindow {
             anchors.horizontalCenter: barCol.horizontalCenter
         }
 
+        // Teclado en pantalla. Va entre el toggle de transmision y el tray: es
+        // el lugar que eligio el usuario, y el popup queda comodo para usar con
+        // Moonlight (solo mouse) sin tapar la parte de arriba de la barra.
+        KeyboardWidget {
+            id: keyboardWidget
+            anchors.top: streamWidget.bottom
+            anchors.topMargin: iconSpacing
+            anchors.horizontalCenter: barCol.horizontalCenter
+        }
+
         // El tray va al final del grupo. Antes era la cabeza de la cadena de
         // abajo, y salio de ahi: el resto de la cadena cuelga hacia abajo desde
         // power, asi que ningun otro widget se movio.
         TrayWidget {
             id: trayWidget
-            anchors.top: streamWidget.bottom
+            anchors.top: keyboardWidget.bottom
             anchors.topMargin: iconSpacing
             anchors.horizontalCenter: barCol.horizontalCenter
         }
@@ -469,7 +324,7 @@ PanelWindow {
 
         UpdateWidget {
             id: updateWidget
-            anchors.bottom: powerWidget.top
+            anchors.bottom: shellSwitchWidget.top
             anchors.bottomMargin: iconSpacing
             anchors.horizontalCenter: barCol.horizontalCenter
         }
@@ -487,6 +342,13 @@ PanelWindow {
             color: Theme.backgroundAlt
             radius: Theme.radius8
             z: -1
+        }
+
+        ShellSwitchWidget {
+            id: shellSwitchWidget
+            anchors.bottom: powerWidget.top
+            anchors.bottomMargin: iconSpacing
+            anchors.horizontalCenter: barCol.horizontalCenter
         }
 
         PowerWidget {
@@ -617,6 +479,14 @@ PanelWindow {
         }
 
         Item {
+            id: keyboardAnchor
+            anchors.right: barCol.right
+            anchors.verticalCenter: keyboardWidget.verticalCenter
+            width: 1
+            height: 1
+        }
+
+        Item {
             id: updateAnchor
             anchors.right: barCol.right
             anchors.verticalCenter: updateWidget.verticalCenter
@@ -703,6 +573,9 @@ PanelWindow {
         id: menuPopup
         sheetSource: "MenuSheet.qml"
         reposTopOffset: -90
+        // Igual que el teclado: no se cierra por hover. Se queda abierto hasta
+        // que se vuelve a tocar su icono (o hasta que otro popup lo cierre).
+        closeDelay: 0
         open: menuWidget.menuOpen
         anchorItem: menuAnchor
         onRequestClose: menuWidget.closeMenu()
@@ -797,6 +670,34 @@ PanelWindow {
           onRequestClose: streamWidget.streamOpen = false
           // 14 es el indice de streamWidget en el mapa de closeOtherPopups.
           onOpenChanged: { if (open) closeOtherPopups([14]) }
+      }
+
+      PopupShell {
+          id: keyboardPopup
+          sheetSource: "KeyboardSheet.qml"
+          // takeFocus:false mantiene el foco de teclado en la ventana donde el
+          // usuario esta escribiendo. closeDelay:0 desactiva el cierre por
+          // hover: el teclado solo se cierra con su icono o cuando aparece un
+          // fullscreen (lo maneja KeyboardWidget). Sin eso, mover el mouse
+          // fuera de la hoja lo cerraria a los 300 ms.
+          takeFocus: false
+          closeDelay: 0
+          // Se mueve arrastrando el circulo de la esquina superior izquierda y
+          // se redimensiona con el de la inferior derecha. La posicion y el
+          // tamano se recuerdan durante la sesion.
+          draggable: true
+          resizable: true
+          // La ventana coincide exactamente con el rectangulo del teclado:
+          // ya no hay flare ni margen transparente alrededor.
+          extra: 0
+          extraHeightFactor: 0
+          depthAnimation: true
+          reposTopOffset: 0
+          open: keyboardWidget.keyboardOpen
+          anchorItem: keyboardAnchor
+          onRequestClose: keyboardWidget.keyboardOpen = false
+          // A proposito NO llama a closeOtherPopups: el teclado convive con
+          // las demas hojas, y ninguna de ellas lo cierra a el.
       }
 
       PopupShell {

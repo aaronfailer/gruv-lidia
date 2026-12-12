@@ -57,8 +57,13 @@ Item {
         for (let i = 0; i < parsed.length; i++) {
             const c = parsed[i]
             if (!c || !c.mapped) continue
+            // special:minimized no trae workspace.id en hyprctl clients.
+            if (TaskActions.isMinimized(c)) {
+                result.push(c)
+                continue
+            }
             const cWid = c.workspace ? c.workspace.id : null
-            if (cWid !== null && (wid === null || cWid === wid || cWid === 99)) {
+            if (cWid !== null && (wid === null || cWid === wid)) {
                 result.push(c)
             }
         }
@@ -71,6 +76,16 @@ Item {
         target: Hyprland
         function onActiveToplevelChanged() { refresh() }
         function onFocusedWorkspaceChanged() { refresh() }
+        function onRawEvent(event) {
+            switch (event.name) {
+                case "window":
+                case "movewindow":
+                case "workspace":
+                case "focusedmon":
+                    refresh()
+                    break
+            }
+        }
     }
 
     Timer {
@@ -79,24 +94,6 @@ Item {
         running: true
         repeat: true
         onTriggered: refresh()
-    }
-
-    Process {
-        id: eventMonitor
-        command: ["bash", "-c", "FP=$(find /run -path '*/hypr/*/.socket2.sock' -type s 2>/dev/null | head -1) && [ -n \"$FP\" ] && socat -U UNIX-CONNECT:\"$FP\" - 2>/dev/null | while read line; do case $line in window*|focusedmon*) echo \"$line\" > /tmp/qs_hypr_events.tmp;; esac; done"]
-        running: true
-        onExited: monitorRestart.running = true
-    }
-
-    Timer {
-        id: monitorRestart
-        interval: 1000
-        onTriggered: eventMonitor.running = true
-    }
-
-    FileView {
-        path: "/tmp/qs_hypr_events.tmp"
-        onTextChanged: refresh()
     }
 
     Process {
@@ -138,6 +135,7 @@ Item {
 
             delegate: Item {
                 required property var modelData
+                readonly property bool minimized: TaskActions.isMinimized(modelData)
                 width: parent.width
                 height: 28
 
@@ -160,6 +158,7 @@ Item {
                         source: "image://icon/" + panel.resolveIcon(modelData.initialClass || modelData.class || "")
                         fillMode: Image.PreserveAspectFit
                         smooth: true
+                        opacity: minimized ? Theme.opacityDisabled : 1.0
                     }
 
                     Text {
@@ -179,14 +178,7 @@ Item {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        const isMinimized = modelData.workspace ? modelData.workspace.id === 99 : false
-                        const addr = modelData.address
-                        if (isMinimized) {
-                            const ws = Hyprland.focusedWorkspace.id
-                            Hyprland.dispatch("movetoworkspacesilent " + ws + ",address:" + addr)
-                        } else {
-                            Hyprland.dispatch("movetoworkspacesilent 99,address:" + addr)
-                        }
+                        TaskActions.toggle(modelData)
                         panel.itemClicked()
                         panel.refresh()
                     }

@@ -15,6 +15,7 @@ SEARCH_DIRS = [
 
 # 1. Get mapped window classes (once)
 mapped_classes = set()
+clients = []
 try:
     clients = json.loads(subprocess.check_output(
         ["hyprctl", "clients", "-j"], timeout=3))

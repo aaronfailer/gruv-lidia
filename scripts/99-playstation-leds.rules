@@ -1,0 +1,14 @@
+# DualShock 4 / DualShock 4 v2 (y clones) por USB o Bluetooth.
+#
+# El driver hid-playstation expone la lightbar como LED class con permisos
+# root:root 0644. Sin escritura, el color elegido en el panel no llega al
+# kernel y el driver lo revierte al color del jugador en cada vibracion.
+# Esta regla le da al grupo input escritura sobre esos cuatro archivos.
+#
+# Instalacion:
+#   sudo install -m 0644 99-playstation-leds.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload-rules
+#   sudo udevadm trigger --subsystem-match=leds --action=add
+#
+# Verificar: test -w /sys/class/leds/input*:blue/brightness
+SUBSYSTEM=="leds", KERNELS=="*054C:09CC*", ACTION=="add", RUN+="/bin/chgrp input /sys%p/brightness", RUN+="/bin/chmod 0660 /sys%p/brightness"

@@ -12,6 +12,11 @@ Item {
     property var notifications: []
     property bool dnd: false
 
+    // Lo inyecta NotificationSheet (bindeado a NotifPopup.open): el poll de
+    // 2 s solo corre con el popup abierto. El FileView de abajo igual
+    // actualiza la lista en vivo, porque notif-monitor.py reescribe el JSON.
+    property bool abierto: false
+
     signal requestClose()
 
     function refresh() {
@@ -72,12 +77,12 @@ Item {
 
     Timer {
         interval: 2000
-        running: true
+        running: panel.abierto
         repeat: true
         onTriggered: panel.refresh()
     }
 
-    Component.onCompleted: panel.refresh()
+    onAbiertoChanged: if (abierto) panel.refresh()
 
     Column {
         id: mainCol
